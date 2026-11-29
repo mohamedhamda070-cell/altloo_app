@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'room.dart';
+
 const supabaseUrl = 'https://xqnkufiguoksdvlrfjqr.supabase.co';
 const supabaseKey = 'sb_publishable_QX_rqKTHoSZNtPXOB8GIjg_IdYG3EZH';
 const demo = bool.fromEnvironment('DEMO');
 const demoSignedIn = bool.fromEnvironment('DEMO_IN');
+const demoRoom = bool.fromEnvironment('DEMO_ROOM');
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -52,6 +55,7 @@ class Gate extends StatelessWidget {
   const Gate({super.key});
   @override
   Widget build(BuildContext context) {
+    if (demo && demoRoom) return const RoomScreen(roomId: 'x', name: 'سهرة الشلة', seats: 8);
     if (demo) return demoSignedIn ? const HomeScreen() : const SignInScreen();
     return StreamBuilder<AuthState>(
       stream: Supabase.instance.client.auth.onAuthStateChange,
@@ -268,6 +272,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       title: Text(r.name),
                       subtitle: Text('${r.seats} مقاعد'),
                       trailing: const Icon(Icons.chevron_left),
+                      onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => RoomScreen(
+                                  roomId: r.id, name: r.name, seats: r.seats))),
                     ),
                   ),
               ],
