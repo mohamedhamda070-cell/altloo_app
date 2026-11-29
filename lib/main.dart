@@ -7,6 +7,11 @@ import 'room.dart';
 
 const supabaseUrl = 'https://xqnkufiguoksdvlrfjqr.supabase.co';
 const supabaseKey = 'sb_publishable_QX_rqKTHoSZNtPXOB8GIjg_IdYG3EZH';
+const bg = Color(0xFF150D07);
+const card = Color(0xFF24170B);
+const gold = Color(0xFFE8B84A);
+const redBanner = Color(0xFF8A2222);
+const livekitUrl = 'wss://altloo-carlax43.livekit.cloud';
 const demo = bool.fromEnvironment('DEMO');
 const demoSignedIn = bool.fromEnvironment('DEMO_IN');
 const demoRoom = bool.fromEnvironment('DEMO_ROOM');
@@ -26,11 +31,11 @@ class AltlooApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = const ColorScheme.dark(
-      primary: Colors.white,
+      primary: gold,
       onPrimary: Colors.black,
-      surface: Colors.black,
+      surface: bg,
       onSurface: Colors.white,
-      secondaryContainer: Colors.white,
+      secondaryContainer: gold,
       onSecondaryContainer: Colors.black,
     );
     return MaterialApp(
@@ -46,10 +51,10 @@ class AltlooApp extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: scheme,
-        scaffoldBackgroundColor: Colors.black,
+        scaffoldBackgroundColor: bg,
         appBarTheme: const AppBarTheme(
-            backgroundColor: Colors.black, foregroundColor: Colors.white),
-        cardColor: const Color(0xFF111111),
+            backgroundColor: bg, foregroundColor: gold),
+        cardColor: card,
       ),
       home: const Gate(),
     );
@@ -90,41 +95,72 @@ class SignInScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(24),
-                child: Image.asset('assets/logo.jpg', height: 190),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(24, 36, 24, 24),
+          children: [
+            Center(
+              child: Container(
+                decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: gold, width: 2)),
+                padding: const EdgeInsets.all(4),
+                child: ClipOval(child: Image.asset('assets/logo.jpg', height: 120, width: 120, fit: BoxFit.cover)),
               ),
-              const SizedBox(height: 28),
-              const Text('altloo Eg',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 34, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              const Text('غرف صوتية. اتكلم مع أصحابك.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 16, color: Colors.white70)),
-              if (error != null) ...[
-                const SizedBox(height: 20),
-                Text(error!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.redAccent, fontSize: 15)),
-              ],
-              const SizedBox(height: 40),
-              FilledButton.icon(
-                onPressed: _google,
-                style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(30))),
-                icon: const Icon(Icons.login),
-                label: const Text('تسجيل الدخول بجوجل',
-                    style: TextStyle(fontSize: 18)),
-              ),
+            ),
+            const SizedBox(height: 16),
+            const Text('altloo Eg',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 36, fontWeight: FontWeight.bold, color: gold)),
+            const Text('غرف صوتية • هدايا • ألعاب',
+                textAlign: TextAlign.center, style: TextStyle(color: Colors.white60)),
+            const SizedBox(height: 28),
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                  color: card,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: gold.withOpacity(.35))),
+              child: const Column(children: [
+                Icon(Icons.monetization_on, color: gold, size: 44),
+                SizedBox(height: 6),
+                Text('هدية ترحيب', style: TextStyle(color: Colors.white70)),
+                Text('200', style: TextStyle(fontSize: 44, fontWeight: FontWeight.bold, color: gold)),
+                Text('كوينز عند أول دخول', style: TextStyle(color: Colors.white54, fontSize: 13)),
+              ]),
+            ),
+            if (error != null) ...[
+              const SizedBox(height: 16),
+              Text(error!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.redAccent, fontSize: 15)),
             ],
-          ),
+            const SizedBox(height: 22),
+            FilledButton.icon(
+              onPressed: _google,
+              style: FilledButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: Colors.black,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+              icon: const Icon(Icons.login),
+              label: const Text('الدخول بحساب جوجل', style: TextStyle(fontSize: 18)),
+            ),
+            const SizedBox(height: 8),
+            const Text('الدخول مجاني بالكامل', textAlign: TextAlign.center, style: TextStyle(color: gold, fontSize: 13)),
+            const SizedBox(height: 20),
+            for (final f in const [
+              [Icons.card_giftcard, 'هدايا وألعاب وبانرات'],
+              [Icons.mic, 'غرف صوتية بلا حدود'],
+            ])
+              Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(12)),
+                child: Row(children: [
+                  Icon(f[0] as IconData, color: gold),
+                  const SizedBox(width: 12),
+                  Text(f[1] as String),
+                ]),
+              ),
+          ],
         ),
       ),
     );
@@ -217,91 +253,165 @@ class _HomeScreenState extends State<HomeScreen> {
     _load();
   }
 
+  int tab = 0;
+
+  Widget _banner() => Container(
+        height: 130,
+        margin: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          gradient: const LinearGradient(colors: [redBanner, Color(0xFF4A1010)]),
+          border: Border.all(color: gold.withOpacity(.5)),
+        ),
+        child: Row(children: [
+          const Icon(Icons.emoji_events, color: gold, size: 54),
+          const SizedBox(width: 14),
+          const Expanded(
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('مكان البانر', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: gold)),
+              SizedBox(height: 4),
+              Text('الإعلانات والمسابقات هتظهر هنا', style: TextStyle(color: Colors.white70)),
+            ]),
+          ),
+        ]),
+      );
+
+  Widget _roomCard(RoomItem r, int i) {
+    final icons = [Icons.star, Icons.nights_stay, Icons.music_note, Icons.wb_twilight];
+    return InkWell(
+      onTap: () => Navigator.push(context,
+          MaterialPageRoute(builder: (_) => RoomScreen(roomId: r.id, name: r.name, seats: r.seats))),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: gold.withOpacity(.6)),
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+              colors: [const Color(0xFF5A3A12), card]),
+        ),
+        padding: const EdgeInsets.all(12),
+        child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          Icon(icons[i % icons.length], color: gold, size: 46),
+          Column(children: [
+            Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+            Text('${r.seats} مقاعد', style: const TextStyle(color: Colors.white54, fontSize: 12)),
+          ]),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(10)),
+            child: const Text('دخول', textAlign: TextAlign.center, style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _account() => ListView(padding: const EdgeInsets.all(16), children: [
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(18), border: Border.all(color: gold.withOpacity(.4))),
+          child: Row(children: [
+            const CircleAvatar(radius: 30, backgroundColor: gold, child: Icon(Icons.person, color: Colors.black, size: 34)),
+            const SizedBox(width: 14),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+              Text('ID: $publicId', style: const TextStyle(color: Colors.white70)),
+            ])),
+            Column(children: [
+              const Icon(Icons.monetization_on, color: gold),
+              Text(_fmt(coins ?? 0), style: const TextStyle(fontWeight: FontWeight.bold, color: gold)),
+            ]),
+          ]),
+        ),
+        const SizedBox(height: 14),
+        if (isAdmin)
+          ListTile(
+            tileColor: card,
+            leading: const Icon(Icons.group_add, color: gold),
+            title: const Text('الأعضاء المسموحين'),
+            trailing: const Icon(Icons.chevron_left),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MembersScreen())),
+          ),
+        const SizedBox(height: 8),
+        ListTile(
+          tileColor: card,
+          leading: const Icon(Icons.logout, color: gold),
+          title: const Text('تسجيل خروج'),
+          onTap: demo ? null : () => Supabase.instance.client.auth.signOut(),
+        ),
+      ]);
+
+  Widget _soon(String t) => Center(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.hourglass_empty, color: gold, size: 40),
+        const SizedBox(height: 10),
+        Text('$t قريباً', style: const TextStyle(color: Colors.white70, fontSize: 18)),
+      ]));
+
+  Widget _rooms() => RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(padding: const EdgeInsets.all(16), children: [
+          _banner(),
+          Row(children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(20), border: Border.all(color: gold.withOpacity(.5))),
+              child: Row(children: [
+                const Icon(Icons.monetization_on, color: gold, size: 18),
+                const SizedBox(width: 4),
+                Text(_fmt(coins ?? 0), style: const TextStyle(color: gold, fontWeight: FontWeight.bold)),
+              ]),
+            ),
+            const Spacer(),
+            const Text('الغرف المفتوحة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          ]),
+          const SizedBox(height: 12),
+          if (rooms.isEmpty)
+            const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('لسه مفيش غرف. افتح أول غرفة!', style: TextStyle(color: Colors.white54)))),
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            childAspectRatio: 0.9,
+            children: [for (var i = 0; i < rooms.length; i++) _roomCard(rooms[i], i)],
+          ),
+        ]),
+      );
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('altloo Eg'),
-        actions: [
-          if (isAdmin)
-            IconButton(
-                tooltip: 'الأعضاء',
-                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MembersScreen())),
-                icon: const Icon(Icons.group_add)),
-          IconButton(
-              onPressed: demo ? null : () => Supabase.instance.client.auth.signOut(),
-              icon: const Icon(Icons.logout)),
-        ],
+        title: const Text('altloo Eg', style: TextStyle(fontWeight: FontWeight.bold)),
+        centerTitle: true,
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _create,
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black,
-        icon: const Icon(Icons.mic),
-        label: const Text('افتح غرفة'),
+      floatingActionButton: tab == 0
+          ? FloatingActionButton.extended(
+              onPressed: _create,
+              backgroundColor: gold,
+              foregroundColor: Colors.black,
+              icon: const Icon(Icons.mic),
+              label: const Text('افتح غرفة'),
+            )
+          : null,
+      bottomNavigationBar: NavigationBar(
+        backgroundColor: card,
+        indicatorColor: gold,
+        selectedIndex: tab,
+        onDestinationSelected: (i) => setState(() => tab = i),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home, color: Colors.black), label: 'الغرف'),
+          NavigationDestination(icon: Icon(Icons.card_giftcard), selectedIcon: Icon(Icons.card_giftcard, color: Colors.black), label: 'الهدايا'),
+          NavigationDestination(icon: Icon(Icons.casino_outlined), selectedIcon: Icon(Icons.casino, color: Colors.black), label: 'الألعاب'),
+          NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person, color: Colors.black), label: 'حسابي'),
+        ],
       ),
       body: loading
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                Card(
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(20),
-                      side: const BorderSide(color: Colors.white24)),
-                  child: Padding(
-                    padding: const EdgeInsets.all(18),
-                    child: Row(children: [
-                      const CircleAvatar(
-                          radius: 28,
-                          backgroundColor: Colors.white,
-                          child: Icon(Icons.person, color: Colors.black, size: 32)),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(name,
-                                  style: const TextStyle(
-                                      fontSize: 20, fontWeight: FontWeight.bold)),
-                              Text('ID: $publicId',
-                                  style: const TextStyle(color: Colors.white70)),
-                            ]),
-                      ),
-                      Column(children: [
-                        const Icon(Icons.monetization_on, color: Colors.amber),
-                        Text(_fmt(coins ?? 0),
-                            style: const TextStyle(fontWeight: FontWeight.bold)),
-                      ]),
-                    ]),
-                  ),
-                ),
-                const SizedBox(height: 18),
-                const Text('الغرف المفتوحة',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 8),
-                if (rooms.isEmpty)
-                  const Padding(
-                      padding: EdgeInsets.all(30),
-                      child: Center(
-                          child: Text('لسه مفيش غرف. افتح أول غرفة!',
-                              style: TextStyle(color: Colors.white54)))),
-                for (final r in rooms)
-                  Card(
-                    child: ListTile(
-                      leading: const Icon(Icons.graphic_eq),
-                      title: Text(r.name),
-                      subtitle: Text('${r.seats} مقاعد'),
-                      trailing: const Icon(Icons.chevron_left),
-                      onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                              builder: (_) => RoomScreen(
-                                  roomId: r.id, name: r.name, seats: r.seats))),
-                    ),
-                  ),
-              ],
-            ),
+          : [_rooms(), _soon('الهدايا الجاهزة جوه الغرف. الصفحة دي'), _soon('الألعاب'), _account()][tab],
     );
   }
 }

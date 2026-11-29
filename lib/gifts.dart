@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'main.dart' show demo;
+import 'main.dart' show demo, gold, card;
 
 const _emoji = {
   'balloon': '🎈', 'rose': '🌹', 'mint_tea': '🍵', 'bouquet': '💐', 'drum': '🥁',
@@ -87,11 +87,18 @@ class _GiftSheetState extends State<GiftSheet> {
       });
       return;
     }
-    final r = await Supabase.instance.client
-        .from('gifts')
-        .select('id,name_ar,category,price_coins,icon,lucky,duo')
-        .eq('active', true)
-        .order('sort_order');
+    List r;
+    try {
+      r = await Supabase.instance.client
+          .from('gifts')
+          .select('id,name_ar,category,price_coins,icon,lucky,duo')
+          .eq('active', true)
+          .order('sort_order');
+    } catch (_) {
+      if (mounted) setState(() => msg = 'مقدرناش نحمل الهدايا');
+      return;
+    }
+    if (!mounted) return;
     setState(() {
       gifts = [
         for (final x in r)
@@ -139,65 +146,81 @@ class _GiftSheetState extends State<GiftSheet> {
   @override
   Widget build(BuildContext context) {
     final list = demo ? gifts : gifts.where((g) => g.category == cat).toList();
+    final h = MediaQuery.of(context).size.height * 0.75;
     return Directionality(
       textDirection: TextDirection.rtl,
       child: SafeArea(
         child: SizedBox(
-          height: MediaQuery.of(context).size.height * 0.72,
+          height: h,
           child: Column(children: [
-            const SizedBox(height: 10),
-            Row(children: [
-              const SizedBox(width: 16),
-              const Icon(Icons.monetization_on, color: Colors.amber),
-              const SizedBox(width: 6),
-              Text(fmt(coins), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-              const Spacer(),
-              const Text('الهدايا', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-              const SizedBox(width: 16),
-            ]),
+            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(20), border: Border.all(color: gold.withOpacity(.6))),
+                  child: Row(children: [
+                    const Icon(Icons.monetization_on, color: gold, size: 18),
+                    const SizedBox(width: 4),
+                    Text(fmt(coins), style: const TextStyle(fontWeight: FontWeight.bold, color: gold)),
+                  ]),
+                ),
+                const Spacer(),
+                Text(target == null ? 'الهدايا' : 'إرسال إلى ${target!.name}',
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: gold)),
+              ]),
+            ),
             SizedBox(
-              height: 48,
-              child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
+              height: 46,
+              child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 10), children: [
                 for (final e in _cats.entries)
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 8),
                     child: ChoiceChip(
                       label: Text(e.value),
                       selected: cat == e.key,
+                      showCheckmark: false,
+                      selectedColor: gold,
+                      backgroundColor: card,
+                      labelStyle: TextStyle(color: cat == e.key ? Colors.black : Colors.white70, fontSize: 13),
                       onSelected: (_) => setState(() => cat = e.key),
                     ),
                   ),
               ]),
             ),
             Expanded(
-              child: GridView.count(
-                crossAxisCount: 4,
-                padding: const EdgeInsets.all(12),
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 8,
-                childAspectRatio: 0.85,
-                children: [
-                  for (final g in list)
-                    InkWell(
-                      onTap: () => setState(() => sel = g),
-                      borderRadius: BorderRadius.circular(14),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: sel?.id == g.id ? Colors.white : Colors.white12, width: sel?.id == g.id ? 2 : 1),
-                        ),
-                        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                          Text(g.emoji, style: const TextStyle(fontSize: 30)),
-                          const SizedBox(height: 4),
-                          Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
-                          Text(fmt(g.price), style: const TextStyle(fontSize: 11, color: Colors.amber)),
-                        ]),
-                      ),
+              child: list.isEmpty
+                  ? Center(child: Text(msg.isEmpty ? '...' : msg, style: const TextStyle(color: Colors.white54)))
+                  : GridView.count(
+                      crossAxisCount: 4,
+                      padding: const EdgeInsets.all(12),
+                      mainAxisSpacing: 10,
+                      crossAxisSpacing: 8,
+                      childAspectRatio: 0.82,
+                      children: [
+                        for (final g in list)
+                          InkWell(
+                            onTap: () => setState(() => sel = g),
+                            borderRadius: BorderRadius.circular(14),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: card,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: sel?.id == g.id ? gold : gold.withOpacity(.2), width: sel?.id == g.id ? 2 : 1),
+                              ),
+                              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                                Text(g.emoji, style: const TextStyle(fontSize: 30)),
+                                const SizedBox(height: 4),
+                                Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
+                                Text(fmt(g.price), style: const TextStyle(fontSize: 11, color: gold)),
+                              ]),
+                            ),
+                          ),
+                      ],
                     ),
-                ],
-              ),
             ),
-            if (msg.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(msg, style: const TextStyle(fontSize: 15))),
+            if (msg.isNotEmpty && list.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(msg, style: const TextStyle(fontSize: 15, color: gold))),
             SizedBox(
               height: 44,
               child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
@@ -208,6 +231,9 @@ class _GiftSheetState extends State<GiftSheet> {
                     child: ChoiceChip(
                       label: Text(t.name),
                       selected: target?.publicId == t.publicId,
+                      showCheckmark: false,
+                      selectedColor: gold,
+                      labelStyle: TextStyle(color: target?.publicId == t.publicId ? Colors.black : Colors.white70),
                       onSelected: (_) => setState(() => target = t),
                     ),
                   ),
@@ -221,12 +247,20 @@ class _GiftSheetState extends State<GiftSheet> {
                 for (final q in [1, 10, 99])
                   Padding(
                     padding: const EdgeInsets.only(left: 6),
-                    child: ChoiceChip(label: Text('x$q'), selected: qty == q, onSelected: (_) => setState(() => qty = q)),
+                    child: ChoiceChip(
+                      label: Text('x$q'),
+                      selected: qty == q,
+                      showCheckmark: false,
+                      selectedColor: gold,
+                      labelStyle: TextStyle(color: qty == q ? Colors.black : Colors.white70),
+                      onSelected: (_) => setState(() => qty = q),
+                    ),
                   ),
                 const Spacer(),
                 FilledButton(
                   onPressed: (sel == null || target == null || busy) ? null : _send,
-                  child: Text(sel == null ? 'ابعت' : 'ابعت (${fmt(sel!.price * qty)})'),
+                  style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 14)),
+                  child: Text(sel == null ? 'إرسال!' : 'إرسال! (${fmt(sel!.price * qty)})', style: const TextStyle(fontWeight: FontWeight.bold)),
                 ),
               ]),
             ),

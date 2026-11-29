@@ -4,7 +4,9 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'gifts.dart';
-import 'main.dart' show demo, demoGifts;
+import 'main.dart' show demo, demoGifts, gold, livekitUrl;
+
+String fmtCoins(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ',');
 
 class SeatInfo {
   final String id, name;
@@ -61,14 +63,17 @@ class _RoomScreenState extends State<RoomScreen> {
       final data = res.data as Map;
       final room = lk.Room();
       room.addListener(_refresh);
-      final w = await Supabase.instance.client.from('wallets').select().eq('user_id', Supabase.instance.client.auth.currentUser!.id).single();
-      _coins = (w['balance'] as num).toInt();
-      await room.connect(data['url'] as String, data['token'] as String);
+      try {
+        final w = await Supabase.instance.client.from('wallets').select().eq('user_id', Supabase.instance.client.auth.currentUser!.id).single();
+        _coins = (w['balance'] as num).toInt();
+      } catch (_) {}
+      await room.connect(livekitUrl, data['token'] as String).timeout(const Duration(seconds: 25));
       _room = room;
       _refresh();
-      setState(() => _status = '');
+      if (mounted) setState(() => _status = '');
     } catch (e) {
-      if (mounted) setState(() => _status = 'مقدرناش نوصل. جرب تاني.');
+      final t = e.toString();
+      if (mounted) setState(() => _status = 'مقدرناش نوصل. جرب تاني.\n${t.length > 140 ? t.substring(0, 140) : t}');
     }
   }
 
@@ -115,7 +120,8 @@ class _RoomScreenState extends State<RoomScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF111111),
+      backgroundColor: const Color(0xFF1B1109),
+      useRootNavigator: true,
       builder: (_) => GiftSheet(
         roomId: widget.roomId,
         coins: _coins,
@@ -135,56 +141,79 @@ class _RoomScreenState extends State<RoomScreen> {
     super.dispose();
   }
 
+  Widget _chip(IconData i, String t) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(color: Colors.black38, borderRadius: BorderRadius.circular(20), border: Border.all(color: gold.withOpacity(.6))),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(i, size: 15, color: gold), const SizedBox(width: 4), Text(t, style: const TextStyle(fontSize: 12, color: gold))]),
+      );
+
+  Widget _roundBtn(IconData i, String label, VoidCallback f, {bool on = false}) => Column(children: [
+        InkWell(
+          onTap: f,
+          customBorder: const CircleBorder(),
+          child: Container(
+            width: 58, height: 58,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: on ? gold : Colors.black45, border: Border.all(color: gold, width: 1.5)),
+            child: Icon(i, color: on ? Colors.black : gold, size: 28),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(label, style: const TextStyle(fontSize: 12)),
+      ]);
+
   @override
   Widget build(BuildContext context) {
     final slots = widget.seats;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.name)),
-      body: Column(children: [
-        if (_status.isNotEmpty)
-          Padding(
-              padding: const EdgeInsets.all(12),
-              child: Text(_status, style: const TextStyle(color: Colors.white70))),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Text('المستمعين: $_listeners',
-              style: const TextStyle(color: Colors.white70)),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+              colors: [Color(0xFF0D1B3A), Color(0xFF3B2A5A), Color(0xFFB5603A), Color(0xFF2A150A)], stops: [0, .45, .75, 1]),
         ),
-        Expanded(
-          child: GridView.count(
-            crossAxisCount: 4,
-            padding: const EdgeInsets.all(16),
-            mainAxisSpacing: 18,
-            crossAxisSpacing: 8,
-            childAspectRatio: 0.78,
-            children: [
-              for (var i = 0; i < slots; i++)
-                i < _seats.length ? _seat(_seats[i]) : _empty(i + 1),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-          child: Row(children: [
-            IconButton.outlined(
-                onPressed: _gifts,
-                iconSize: 28,
-                padding: const EdgeInsets.all(12),
-                icon: const Icon(Icons.card_giftcard)),
-            const SizedBox(width: 12),
-            Expanded(child: FilledButton.icon(
-            onPressed: _toggleMic,
-            style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(54),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(30))),
-            icon: Icon(_micOn ? Icons.mic : Icons.mic_off),
-            label: Text(_micOn ? 'اقفل المايك' : 'افتح المايك',
-                style: const TextStyle(fontSize: 18)),
-          )),
+        child: SafeArea(
+          child: Column(children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: Row(children: [
+                _chip(Icons.headphones, '$_listeners'),
+                const SizedBox(width: 6),
+                _chip(Icons.monetization_on, fmtCoins(_coins)),
+                const Spacer(),
+                Text(widget.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: gold)),
+                IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_forward, color: gold)),
+              ]),
+            ),
+            if (_status.isNotEmpty)
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: Colors.black45, borderRadius: BorderRadius.circular(12)),
+                child: Text(_status, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 13)),
+              ),
+            Expanded(
+              child: GridView.count(
+                crossAxisCount: 4,
+                padding: const EdgeInsets.all(14),
+                mainAxisSpacing: 14,
+                crossAxisSpacing: 6,
+                childAspectRatio: 0.78,
+                children: [
+                  for (var i = 0; i < slots; i++) i < _seats.length ? _seat(_seats[i]) : _empty(i + 1),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+              child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+                _roundBtn(Icons.logout, 'خروج', () => Navigator.pop(context)),
+                _roundBtn(Icons.card_giftcard, 'الهدايا', _gifts),
+                _roundBtn(_micOn ? Icons.mic : Icons.mic_off, _micOn ? 'اقفل المايك' : 'افتح المايك', _toggleMic, on: _micOn),
+              ]),
+            ),
           ]),
         ),
-      ]),
+      ),
     );
   }
 
@@ -194,11 +223,11 @@ class _RoomScreenState extends State<RoomScreen> {
           decoration: BoxDecoration(
               shape: BoxShape.circle,
               border: Border.all(
-                  color: s.speaking ? Colors.white : Colors.white24,
+                  color: s.speaking ? gold : gold.withOpacity(.35),
                   width: s.speaking ? 3 : 1)),
           child: CircleAvatar(
               radius: 28,
-              backgroundColor: Colors.white,
+              backgroundColor: gold,
               child: Text(s.name.isEmpty ? '?' : s.name.characters.first,
                   style: const TextStyle(
                       color: Colors.black,
@@ -219,8 +248,9 @@ class _RoomScreenState extends State<RoomScreen> {
           height: 66,
           decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(color: Colors.white24)),
-          child: const Icon(Icons.chair_alt, color: Colors.white24),
+              color: Colors.black26,
+              border: Border.all(color: gold.withOpacity(.35))),
+          child: Icon(Icons.chair_alt, color: gold.withOpacity(.35)),
         ),
         const SizedBox(height: 6),
         Text('$n', style: const TextStyle(fontSize: 12, color: Colors.white38)),
