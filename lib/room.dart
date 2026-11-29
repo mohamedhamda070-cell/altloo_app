@@ -3,6 +3,7 @@ import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'banners.dart';
 import 'gifts.dart';
 import 'main.dart' show demo, demoGifts, gold, livekitUrl;
 
@@ -191,6 +192,7 @@ class _RoomScreenState extends State<RoomScreen> {
                 decoration: BoxDecoration(color: Colors.black45, borderRadius: BorderRadius.circular(12)),
                 child: Text(_status, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 13)),
               ),
+            const Padding(padding: EdgeInsets.fromLTRB(14, 8, 14, 0), child: BannerCarousel(height: 56)),
             Expanded(
               child: GridView.count(
                 crossAxisCount: 4,

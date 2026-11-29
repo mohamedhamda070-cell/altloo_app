@@ -36,6 +36,7 @@ dependencies:
   intl: any
   livekit_client: ^2.3.0
   permission_handler: ^11.3.1
+  image_picker: ^1.1.2
   material_ui: ^1.1.0
 
   # The following adds the Cupertino Icons font to your application.

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'banners.dart';
 import 'members.dart';
 import 'room.dart';
 
@@ -255,27 +256,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   int tab = 0;
 
-  Widget _banner() => Container(
-        height: 130,
-        margin: const EdgeInsets.only(bottom: 14),
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          gradient: const LinearGradient(colors: [redBanner, Color(0xFF4A1010)]),
-          border: Border.all(color: gold.withOpacity(.5)),
-        ),
-        child: Row(children: [
-          const Icon(Icons.emoji_events, color: gold, size: 54),
-          const SizedBox(width: 14),
-          const Expanded(
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('مكان البانر', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: gold)),
-              SizedBox(height: 4),
-              Text('الإعلانات والمسابقات هتظهر هنا', style: TextStyle(color: Colors.white70)),
-            ]),
-          ),
-        ]),
-      );
+  Widget _banner() => BannerCarousel(height: 130, showEmpty: isAdmin);
 
   Widget _roomCard(RoomItem r, int i) {
     final icons = [Icons.star, Icons.nights_stay, Icons.music_note, Icons.wb_twilight];
@@ -333,6 +314,16 @@ class _HomeScreenState extends State<HomeScreen> {
             trailing: const Icon(Icons.chevron_left),
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MembersScreen())),
           ),
+        if (isAdmin) ...[
+          const SizedBox(height: 8),
+          ListTile(
+            tileColor: card,
+            leading: const Icon(Icons.image, color: gold),
+            title: const Text('البانرات'),
+            trailing: const Icon(Icons.chevron_left),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BannersScreen())),
+          ),
+        ],
         const SizedBox(height: 8),
         ListTile(
           tileColor: card,
