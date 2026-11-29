@@ -238,7 +238,7 @@ class _GiftSheetState extends State<GiftSheet> {
                     ),
                   ),
                 if (widget.targets.isEmpty)
-                  const Center(child: Text('مفيش حد على المايك', style: TextStyle(color: Colors.white54))),
+                  const Center(child: Text('مفيش حد في الغرفة', style: TextStyle(color: Colors.white54))),
               ]),
             ),
             Padding(

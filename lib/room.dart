@@ -4,6 +4,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'banners.dart';
+import 'dlog.dart';
 import 'gifts.dart';
 import 'main.dart' show demo, demoGifts, gold, livekitUrl;
 
@@ -32,6 +33,7 @@ class _RoomScreenState extends State<RoomScreen> {
   List<SeatInfo> _seats = [];
   int _listeners = 0;
   int _coins = 0;
+  bool _owner = false;
 
   @override
   void initState() {
@@ -57,23 +59,33 @@ class _RoomScreenState extends State<RoomScreen> {
 
   Future<void> _connect() async {
     try {
+      await dlog('room: start');
       final res = await Supabase.instance.client.functions.invoke(
         'livekit-token',
         body: {'room_id': widget.roomId, 'can_speak': true},
       );
+      await dlog('room: token ok');
       final data = res.data as Map;
       final room = lk.Room();
       room.addListener(_refresh);
+      final l = room.createListener();
+      l.on<lk.RoomDisconnectedEvent>((e) => dlog('room: disconnected ${e.reason}'));
       try {
-        final w = await Supabase.instance.client.from('wallets').select().eq('user_id', Supabase.instance.client.auth.currentUser!.id).single();
+        final c = Supabase.instance.client;
+        final w = await c.from('wallets').select().eq('user_id', c.auth.currentUser!.id).single();
         _coins = (w['balance'] as num).toInt();
+        final p = await c.from('profiles').select('role').eq('id', c.auth.currentUser!.id).single();
+        _owner = p['role'] == 'owner';
       } catch (_) {}
+      await dlog('room: connecting');
       await room.connect(livekitUrl, data['token'] as String).timeout(const Duration(seconds: 25));
+      await dlog('room: connected');
       _room = room;
       _refresh();
       if (mounted) setState(() => _status = '');
     } catch (e) {
       final t = e.toString();
+      await dlog('room: connect error $t');
       if (mounted) setState(() => _status = 'مقدرناش نوصل. جرب تاني.\n${t.length > 140 ? t.substring(0, 140) : t}');
     }
   }
@@ -103,18 +115,37 @@ class _RoomScreenState extends State<RoomScreen> {
       return;
     }
     final room = _room;
-    if (room == null) return;
-    if (!_micOn) {
-      if (_seats.length >= widget.seats) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('المقاعد كلها مليانة')));
-        return;
-      }
-      final st = await Permission.microphone.request();
-      if (!st.isGranted) return;
+    if (room == null) {
+      _msg('لسه بيتوصل. استنى ثانية.');
+      return;
     }
-    await room.localParticipant?.setMicrophoneEnabled(!_micOn);
-    _refresh();
+    try {
+      if (!_micOn) {
+        if (_seats.length >= widget.seats) {
+          _msg('المقاعد كلها مليانة');
+          return;
+        }
+        await dlog('mic: asking permission');
+        final st = await Permission.microphone.request();
+        await dlog('mic: permission $st');
+        if (!st.isGranted) {
+          _msg('لازم تسمح للمايك من إعدادات الموبايل');
+          if (st.isPermanentlyDenied) await openAppSettings();
+          return;
+        }
+      }
+      await dlog('mic: enabling=${!_micOn}');
+      await room.localParticipant?.setMicrophoneEnabled(!_micOn);
+      await dlog('mic: done');
+      _refresh();
+    } catch (e) {
+      await dlog('mic: error $e');
+      _msg('المايك فيه مشكلة: ${e.toString().length > 100 ? e.toString().substring(0, 100) : e}');
+    }
+  }
+
+  void _msg(String t) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
   }
 
   void _gifts() {
@@ -126,10 +157,17 @@ class _RoomScreenState extends State<RoomScreen> {
       builder: (_) => GiftSheet(
         roomId: widget.roomId,
         coins: _coins,
-        targets: [
-          for (final s in _seats)
-            if (!s.isMe) GiftTarget(s.id, s.name)
-        ],
+        targets: demo
+            ? [
+                for (final s in _seats)
+                  if (!s.isMe) GiftTarget(s.id, s.name)
+              ]
+            : [
+                for (final p in _room?.remoteParticipants.values ?? <lk.RemoteParticipant>[])
+                  GiftTarget(p.identity, p.name.isEmpty ? p.identity : p.name),
+                if (_owner && _room?.localParticipant != null)
+                  GiftTarget(_room!.localParticipant!.identity, 'أنا (تجربة)'),
+              ],
       ),
     );
   }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'admin.dart';
 import 'banners.dart';
 import 'members.dart';
 import 'room.dart';
@@ -18,6 +19,7 @@ const demoSignedIn = bool.fromEnvironment('DEMO_IN');
 const demoRoom = bool.fromEnvironment('DEMO_ROOM');
 const demoGifts = bool.fromEnvironment('DEMO_GIFTS');
 const demoMembers = bool.fromEnvironment('DEMO_MEMBERS');
+const demoAdmin = String.fromEnvironment('DEMO_ADMIN');
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -66,6 +68,8 @@ class Gate extends StatelessWidget {
   const Gate({super.key});
   @override
   Widget build(BuildContext context) {
+    if (demo && demoAdmin == 'users') return const UsersAdminScreen();
+    if (demo && demoAdmin == 'rooms') return const RoomsAdminScreen();
     if (demo && demoMembers) return const MembersScreen();
     if (demo && demoRoom) return const RoomScreen(roomId: 'x', name: 'سهرة الشلة', seats: 8);
     if (demo) return demoSignedIn ? const HomeScreen() : const SignInScreen();
@@ -315,6 +319,22 @@ class _HomeScreenState extends State<HomeScreen> {
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MembersScreen())),
           ),
         if (isAdmin) ...[
+          const SizedBox(height: 8),
+          ListTile(
+            tileColor: card,
+            leading: const Icon(Icons.people, color: gold),
+            title: const Text('إدارة المستخدمين'),
+            trailing: const Icon(Icons.chevron_left),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const UsersAdminScreen())),
+          ),
+          const SizedBox(height: 8),
+          ListTile(
+            tileColor: card,
+            leading: const Icon(Icons.meeting_room, color: gold),
+            title: const Text('إدارة الغرف'),
+            trailing: const Icon(Icons.chevron_left),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RoomsAdminScreen())),
+          ),
           const SizedBox(height: 8),
           ListTile(
             tileColor: card,

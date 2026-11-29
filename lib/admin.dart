@@ -1,0 +1,228 @@
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'main.dart' show demo, gold;
+
+String _f(num n) => n.toInt().toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ',');
+
+class UsersAdminScreen extends StatefulWidget {
+  const UsersAdminScreen({super.key});
+  @override
+  State<UsersAdminScreen> createState() => _UsersAdminScreenState();
+}
+
+class _UsersAdminScreenState extends State<UsersAdminScreen> {
+  List<Map> users = [];
+  Map<String, int> bal = {};
+  String q = '';
+  String msg = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (demo) {
+      setState(() => users = [
+            {'id': 'a', 'public_id': 10002, 'display_name': 'محمد', 'role': 'owner', 'banned': false},
+            {'id': 'b', 'public_id': 10003, 'display_name': 'أحمد', 'role': 'user', 'banned': false},
+            {'id': 'c', 'public_id': 10004, 'display_name': 'سارة', 'role': 'user', 'banned': true},
+          ]);
+      return;
+    }
+    try {
+      final c = Supabase.instance.client;
+      final u = await c.from('profiles').select('id,public_id,display_name,role,banned').order('public_id');
+      final w = await c.from('wallets').select('user_id,balance');
+      setState(() {
+        users = [for (final x in u) Map.from(x)];
+        bal = {for (final x in w) x['user_id'] as String: (x['balance'] as num).toInt()};
+      });
+    } catch (_) {
+      setState(() => msg = 'مقدرناش نحمل المستخدمين');
+    }
+  }
+
+  Future<void> _rpc(String fn, Map<String, dynamic> p) async {
+    try {
+      await Supabase.instance.client.rpc(fn, params: p);
+      msg = 'تم ✅';
+    } catch (e) {
+      msg = 'حصل خطأ: ${e.toString().length > 80 ? e.toString().substring(0, 80) : e}';
+    }
+    await _load();
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _coins(Map u) async {
+    final ctl = TextEditingController();
+    final v = await showDialog<String>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text('كوينز ${u['display_name']}'),
+        content: TextField(
+          controller: ctl,
+          keyboardType: const TextInputType.numberWithOptions(signed: true),
+          decoration: const InputDecoration(hintText: 'مثال: 500 أو -200'),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(context, ctl.text.trim()), child: const Text('تنفيذ'))],
+      ),
+    );
+    final n = int.tryParse(v ?? '');
+    if (n == null || n == 0 || demo) return;
+    await _rpc('admin_adjust_coins', {'p_public_id': u['public_id'], 'p_delta': n, 'p_note': 'من لوحة التحكم'});
+  }
+
+  void _open(Map u) {
+    final owner = u['role'] == 'owner';
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF1B1109),
+      useRootNavigator: true,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            ListTile(title: Text('${u['display_name']}  (ID ${u['public_id']})', style: const TextStyle(color: gold, fontWeight: FontWeight.bold))),
+            ListTile(
+              leading: const Icon(Icons.monetization_on, color: gold),
+              title: const Text('زوّد / انقص كوينز'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _coins(u);
+              },
+            ),
+            if (!owner)
+              ListTile(
+                leading: Icon(u['banned'] == true ? Icons.lock_open : Icons.block, color: gold),
+                title: Text(u['banned'] == true ? 'فك الحظر' : 'حظر'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  if (!demo) _rpc('admin_update_profile', {'p_public_id': u['public_id'], 'p_banned': u['banned'] != true});
+                },
+              ),
+            if (!owner)
+              ListTile(
+                leading: const Icon(Icons.admin_panel_settings, color: gold),
+                title: Text(u['role'] == 'admin' ? 'شيل صلاحية الأدمن' : 'خليه أدمن'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  if (!demo) _rpc('admin_update_profile', {'p_public_id': u['public_id'], 'p_role': u['role'] == 'admin' ? 'user' : 'admin'});
+                },
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final list = users.where((u) => q.isEmpty || '${u['display_name']} ${u['public_id']}'.contains(q)).toList();
+    return Scaffold(
+      appBar: AppBar(title: const Text('إدارة المستخدمين')),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        TextField(
+          onChanged: (v) => setState(() => q = v.trim()),
+          decoration: InputDecoration(hintText: 'دور بالاسم أو الـID', prefixIcon: const Icon(Icons.search), border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
+        ),
+        if (msg.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(msg, textAlign: TextAlign.center, style: const TextStyle(color: gold))),
+        const SizedBox(height: 10),
+        for (final u in list)
+          Card(
+            child: ListTile(
+              onTap: () => _open(u),
+              leading: CircleAvatar(backgroundColor: u['banned'] == true ? Colors.red : gold, child: Icon(u['banned'] == true ? Icons.block : Icons.person, color: Colors.black)),
+              title: Text('${u['display_name']}'),
+              subtitle: Text('ID ${u['public_id']} • ${u['role']}${u['banned'] == true ? ' • محظور' : ''}'),
+              trailing: Text(_f(bal[u['id']] ?? 0), style: const TextStyle(color: gold, fontWeight: FontWeight.bold)),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
+class RoomsAdminScreen extends StatefulWidget {
+  const RoomsAdminScreen({super.key});
+  @override
+  State<RoomsAdminScreen> createState() => _RoomsAdminScreenState();
+}
+
+class _RoomsAdminScreenState extends State<RoomsAdminScreen> {
+  List<Map> rooms = [];
+  String msg = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (demo) {
+      setState(() => rooms = [
+            {'id': '1', 'name': 'سهرة الشلة', 'seats': 8, 'active': true},
+            {'id': '2', 'name': 'كورة وقهوة', 'seats': 8, 'active': false},
+          ]);
+      return;
+    }
+    try {
+      final r = await Supabase.instance.client.from('rooms').select('id,name,seats,active').order('created_at', ascending: false);
+      setState(() => rooms = [for (final x in r) Map.from(x)]);
+    } catch (_) {
+      setState(() => msg = 'مقدرناش نحمل الغرف');
+    }
+  }
+
+  Future<void> _toggle(Map r) async {
+    if (demo) return;
+    try {
+      await Supabase.instance.client.from('rooms').update({'active': r['active'] != true}).eq('id', r['id']);
+      msg = r['active'] == true ? 'اتقفلت' : 'اتفتحت';
+    } catch (_) {
+      msg = 'حصل خطأ';
+    }
+    await _load();
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _rename(Map r) async {
+    final ctl = TextEditingController(text: '${r['name']}');
+    final v = await showDialog<String>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('اسم الغرفة'),
+        content: TextField(controller: ctl),
+        actions: [TextButton(onPressed: () => Navigator.pop(context, ctl.text.trim()), child: const Text('حفظ'))],
+      ),
+    );
+    if (v == null || v.isEmpty || demo) return;
+    try {
+      await Supabase.instance.client.from('rooms').update({'name': v}).eq('id', r['id']);
+    } catch (_) {}
+    _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('إدارة الغرف')),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        if (msg.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(msg, textAlign: TextAlign.center, style: const TextStyle(color: gold))),
+        for (final r in rooms)
+          Card(
+            child: ListTile(
+              onTap: () => _rename(r),
+              leading: Icon(r['active'] == true ? Icons.graphic_eq : Icons.lock, color: gold),
+              title: Text('${r['name']}'),
+              subtitle: Text('${r['seats']} مقاعد • ${r['active'] == true ? 'مفتوحة' : 'مقفولة'}'),
+              trailing: TextButton(onPressed: () => _toggle(r), child: Text(r['active'] == true ? 'اقفل' : 'افتح')),
+            ),
+          ),
+      ]),
+    );
+  }
+}
