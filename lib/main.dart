@@ -72,7 +72,7 @@ class SignInScreen extends StatelessWidget {
   Future<void> _google() async {
     await Supabase.instance.client.auth.signInWithOAuth(
       OAuthProvider.google,
-      redirectTo: 'com.altloo.altloo_app://login-callback',
+      redirectTo: 'altlooeg://login-callback',
     );
   }
 
