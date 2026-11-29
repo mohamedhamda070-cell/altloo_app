@@ -9,6 +9,7 @@ const supabaseKey = 'sb_publishable_QX_rqKTHoSZNtPXOB8GIjg_IdYG3EZH';
 const demo = bool.fromEnvironment('DEMO');
 const demoSignedIn = bool.fromEnvironment('DEMO_IN');
 const demoRoom = bool.fromEnvironment('DEMO_ROOM');
+const demoGifts = bool.fromEnvironment('DEMO_GIFTS');
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,6 +28,8 @@ class AltlooApp extends StatelessWidget {
       onPrimary: Colors.black,
       surface: Colors.black,
       onSurface: Colors.white,
+      secondaryContainer: Colors.white,
+      onSecondaryContainer: Colors.black,
     );
     return MaterialApp(
       title: 'altloo Eg',

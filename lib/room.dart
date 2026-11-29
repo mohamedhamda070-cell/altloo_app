@@ -3,7 +3,8 @@ import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'main.dart' show demo;
+import 'gifts.dart';
+import 'main.dart' show demo, demoGifts;
 
 class SeatInfo {
   final String id, name;
@@ -27,15 +28,18 @@ class _RoomScreenState extends State<RoomScreen> {
   bool _micOn = false;
   List<SeatInfo> _seats = [];
   int _listeners = 0;
+  int _coins = 0;
 
   @override
   void initState() {
     super.initState();
     demo ? _loadDemo() : _connect();
+    if (demo && demoGifts) WidgetsBinding.instance.addPostFrameCallback((_) => _gifts());
   }
 
   void _loadDemo() {
     setState(() {
+      _coins = 1000000;
       _status = '';
       _micOn = true;
       _listeners = 14;
@@ -57,6 +61,8 @@ class _RoomScreenState extends State<RoomScreen> {
       final data = res.data as Map;
       final room = lk.Room();
       room.addListener(_refresh);
+      final w = await Supabase.instance.client.from('wallets').select().eq('user_id', Supabase.instance.client.auth.currentUser!.id).single();
+      _coins = (w['balance'] as num).toInt();
       await room.connect(data['url'] as String, data['token'] as String);
       _room = room;
       _refresh();
@@ -105,6 +111,22 @@ class _RoomScreenState extends State<RoomScreen> {
     _refresh();
   }
 
+  void _gifts() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF111111),
+      builder: (_) => GiftSheet(
+        roomId: widget.roomId,
+        coins: _coins,
+        targets: [
+          for (final s in _seats)
+            if (!s.isMe) GiftTarget(s.id, s.name)
+        ],
+      ),
+    );
+  }
+
   @override
   void dispose() {
     _room?.removeListener(_refresh);
@@ -143,7 +165,14 @@ class _RoomScreenState extends State<RoomScreen> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-          child: FilledButton.icon(
+          child: Row(children: [
+            IconButton.outlined(
+                onPressed: _gifts,
+                iconSize: 28,
+                padding: const EdgeInsets.all(12),
+                icon: const Icon(Icons.card_giftcard)),
+            const SizedBox(width: 12),
+            Expanded(child: FilledButton.icon(
             onPressed: _toggleMic,
             style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(54),
@@ -152,7 +181,8 @@ class _RoomScreenState extends State<RoomScreen> {
             icon: Icon(_micOn ? Icons.mic : Icons.mic_off),
             label: Text(_micOn ? 'اقفل المايك' : 'افتح المايك',
                 style: const TextStyle(fontSize: 18)),
-          ),
+          )),
+          ]),
         ),
       ]),
     );
