@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'members.dart';
 import 'room.dart';
 
 const supabaseUrl = 'https://xqnkufiguoksdvlrfjqr.supabase.co';
@@ -10,6 +11,7 @@ const demo = bool.fromEnvironment('DEMO');
 const demoSignedIn = bool.fromEnvironment('DEMO_IN');
 const demoRoom = bool.fromEnvironment('DEMO_ROOM');
 const demoGifts = bool.fromEnvironment('DEMO_GIFTS');
+const demoMembers = bool.fromEnvironment('DEMO_MEMBERS');
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -58,12 +60,16 @@ class Gate extends StatelessWidget {
   const Gate({super.key});
   @override
   Widget build(BuildContext context) {
+    if (demo && demoMembers) return const MembersScreen();
     if (demo && demoRoom) return const RoomScreen(roomId: 'x', name: 'سهرة الشلة', seats: 8);
     if (demo) return demoSignedIn ? const HomeScreen() : const SignInScreen();
     return StreamBuilder<AuthState>(
       stream: Supabase.instance.client.auth.onAuthStateChange,
-      builder: (context, _) {
+      builder: (context, snap) {
         final s = Supabase.instance.client.auth.currentSession;
+        if (s == null && snap.hasError) {
+          return const SignInScreen(error: 'الإيميل ده مش مسموح له يدخل. اطلب من صاحب التطبيق يضيفك.');
+        }
         return s == null ? const SignInScreen() : const HomeScreen();
       },
     );
@@ -71,7 +77,8 @@ class Gate extends StatelessWidget {
 }
 
 class SignInScreen extends StatelessWidget {
-  const SignInScreen({super.key});
+  final String? error;
+  const SignInScreen({super.key, this.error});
   Future<void> _google() async {
     await Supabase.instance.client.auth.signInWithOAuth(
       OAuthProvider.google,
@@ -101,6 +108,10 @@ class SignInScreen extends StatelessWidget {
               const Text('غرف صوتية. اتكلم مع أصحابك.',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 16, color: Colors.white70)),
+              if (error != null) ...[
+                const SizedBox(height: 20),
+                Text(error!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.redAccent, fontSize: 15)),
+              ],
               const SizedBox(height: 40),
               FilledButton.icon(
                 onPressed: _google,
@@ -136,6 +147,7 @@ class _HomeScreenState extends State<HomeScreen> {
   int? publicId;
   int? coins;
   String name = '';
+  bool isAdmin = demo;
   List<RoomItem> rooms = [];
   bool loading = true;
 
@@ -172,6 +184,7 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       publicId = p['public_id'] as int;
       name = p['display_name'] as String;
+      isAdmin = p['role'] == 'owner' || p['role'] == 'admin';
       coins = (w['balance'] as num).toInt();
       rooms = [for (final x in r) RoomItem(x['id'], x['name'], x['seats'])];
       loading = false;
@@ -210,6 +223,11 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         title: const Text('altloo Eg'),
         actions: [
+          if (isAdmin)
+            IconButton(
+                tooltip: 'الأعضاء',
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MembersScreen())),
+                icon: const Icon(Icons.group_add)),
           IconButton(
               onPressed: demo ? null : () => Supabase.instance.client.auth.signOut(),
               icon: const Icon(Icons.logout)),
