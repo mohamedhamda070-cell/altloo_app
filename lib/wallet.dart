@@ -462,7 +462,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       return;
     }
     try {
-      final p = await _c.from('profiles').select('display_name,gender,birth_date,invite_code,invited_by,avatar_url,no_trace,vip_level').eq('id', _c.auth.currentUser!.id).single();
+      final p = await _c.from('profiles').select('display_name,gender,birth_date,invite_code,invited_by,avatar_url,no_trace,vip_level,role').eq('id', _c.auth.currentUser!.id).single();
       setState(() {
         name.text = p['display_name'] ?? '';
         gender = p['gender'];
@@ -472,6 +472,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
         avatar = p['avatar_url'];
         noTrace = p['no_trace'] == true;
         vipLv = (p['vip_level'] as num).toInt();
+        if (p['role'] == 'owner' || p['role'] == 'admin') vipLv = vipLv < 3 ? 3 : vipLv;
       });
     } catch (_) {}
   }
@@ -567,7 +568,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                   } catch (_) {}
                 }
               : null,
-          title: const Text('زيارة بدون أثر (VIP3)'),
+          title: const Text('زيارة بدون أثر (VIP3 أو صاحب التطبيق)'),
           subtitle: const Text('تدخل الغرفة من غير رسالة ترحيب'),
         ),
         const Divider(height: 36),

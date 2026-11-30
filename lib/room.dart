@@ -31,7 +31,9 @@ class RoomScreen extends StatefulWidget {
 class _RoomScreenState extends State<RoomScreen> {
   lk.Room? _room;
   String _status = 'بيتوصل...';
-  bool _micOn = false;
+  bool _micOn = false; // sitting on a mic seat
+  bool _muted = false;
+  final List<Map> _emojis = [];
   bool _speakerOn = true;
   List<SeatInfo> _seats = [];
   int _listeners = 0;
@@ -206,6 +208,10 @@ class _RoomScreenState extends State<RoomScreen> {
       }
     });
     if (!animate) return;
+    if (e['kind'] == 'chat' && '${e['text']}'.startsWith('§e:')) {
+      final uid = '${e['user_id']}';
+      _emojiFly(uid, '${e['text']}'.substring(3));
+    }
     if (e['kind'] == 'gift') _fx(e);
     if (e['kind'] == 'join') _entry(e);
     if (e['kind'] == 'kick') {
@@ -260,12 +266,16 @@ class _RoomScreenState extends State<RoomScreen> {
       if (room.localParticipant != null) room.localParticipant!,
       ...room.remoteParticipants.values,
     ];
-    final onMic = all.where((p) => p.isMicrophoneEnabled()).toList();
+    lk.TrackPublication? micPub(lk.Participant p) => p.getTrackPublicationBySource(lk.TrackSource.microphone);
+    final onMic = all.where((p) => micPub(p) != null).toList();
+    final myPub = room.localParticipant == null ? null : micPub(room.localParticipant!);
     setState(() {
-      _micOn = room.localParticipant?.isMicrophoneEnabled() ?? false;
+      _micOn = myPub != null;
+      _muted = myPub?.muted ?? false;
       _seats = [
         for (final p in onMic.take(widget.seats))
-          SeatInfo(p.identity, p.name.isEmpty ? p.identity : p.name, speaking: p.isSpeaking, isMe: p is lk.LocalParticipant)
+          SeatInfo(p.identity, p.name.isEmpty ? p.identity : p.name,
+              speaking: p.isSpeaking, muted: micPub(p)?.muted ?? false, isMe: p is lk.LocalParticipant)
       ];
       _listeners = all.length - _seats.length;
     });
@@ -314,14 +324,79 @@ class _RoomScreenState extends State<RoomScreen> {
           return;
         }
       }
-      await dlog('mic: enabling=${!_micOn}');
-      await room.localParticipant?.setMicrophoneEnabled(!_micOn);
+      await dlog('mic: seated=$_micOn muted=$_muted');
+      final lp = room.localParticipant;
+      final pub = lp?.getTrackPublicationBySource(lk.TrackSource.microphone);
+      if (pub == null) {
+        await lp?.setMicrophoneEnabled(true);
+      } else if (pub is lk.LocalTrackPublication) {
+        if (pub.muted) {
+          await pub.unmute();
+        } else {
+          await pub.mute();
+        }
+      }
       await dlog('mic: done');
       _refresh();
     } catch (e) {
       await dlog('mic: error $e');
       _msg('المايك فيه مشكلة: ${e.toString().length > 100 ? e.toString().substring(0, 100) : e}');
     }
+  }
+
+  Future<void> _leaveSeat() async {
+    if (demo) {
+      setState(() => _micOn = false);
+      return;
+    }
+    try {
+      await _room?.localParticipant?.setMicrophoneEnabled(false);
+      _refresh();
+      _msg('نزلت من المايك');
+    } catch (_) {}
+  }
+
+  static const _emojiList = ['😂', '😍', '🔥', '👏', '😎', '🥳', '😭', '🤣', '❤️', '🌹', '👍', '😮'];
+
+  void _emojiPicker() {
+    if (!_micOn) {
+      _msg('الإيموجي المتحرك للي على المايك بس');
+      return;
+    }
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF1B1109),
+      useRootNavigator: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Wrap(spacing: 16, runSpacing: 16, alignment: WrapAlignment.center, children: [
+            for (final e in _emojiList)
+              InkWell(
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  if (demo) {
+                    _emojiFly('${_myId.isEmpty ? '' : _myId}', e);
+                    return;
+                  }
+                  try {
+                    await Supabase.instance.client.rpc('send_chat', params: {'p_room': widget.roomId, 'p_text': '§e:$e'});
+                  } catch (_) {}
+                },
+                child: Text(e, style: const TextStyle(fontSize: 38)),
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  void _emojiFly(String who, String emo) {
+    final key = _fxKey++;
+    setState(() => _emojis.add({'k': key, 'who': who, 'e': emo}));
+    Timer(const Duration(milliseconds: 2400), () {
+      if (mounted) setState(() => _emojis.removeWhere((f) => f['k'] == key));
+    });
   }
 
   Future<void> _toggleSpeaker() async {
@@ -405,6 +480,24 @@ class _RoomScreenState extends State<RoomScreen> {
                   _gifts(only: [GiftTarget(s.id, nm)]);
                 },
               ),
+            if (s.isMe)
+              ListTile(
+                leading: const Icon(Icons.arrow_downward, color: gold),
+                title: const Text('انزل من المايك'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _leaveSeat();
+                },
+              ),
+            ListTile(
+              leading: const Icon(Icons.alternate_email, color: gold),
+              title: const Text('منشن في الشات'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _chat.text = '${_chat.text}@$nm ';
+                _chat.selection = TextSelection.collapsed(offset: _chat.text.length);
+              },
+            ),
             if (!s.isMe)
               ListTile(
                 leading: const Icon(Icons.chat, color: gold),
@@ -470,8 +563,13 @@ class _RoomScreenState extends State<RoomScreen> {
     final n = '${e['name'] ?? ''}';
     final p = Map.from(e['payload'] ?? {});
     Widget t;
+    if (k == 'chat' && '${e['text']}'.startsWith('§e:')) {
+      return const SizedBox.shrink();
+    }
     if (k == 'chat') {
-      t = Text.rich(TextSpan(children: [TextSpan(text: '$n: ', style: const TextStyle(color: gold, fontWeight: FontWeight.bold)), TextSpan(text: '${e['text']}')]));
+      final me = '${_prof[_myId]?['display_name'] ?? ''}';
+      final mention = me.isNotEmpty && '${e['text']}'.contains('@$me');
+      t = Text.rich(TextSpan(children: [TextSpan(text: '$n: ', style: const TextStyle(color: gold, fontWeight: FontWeight.bold)), TextSpan(text: '${e['text']}', style: mention ? const TextStyle(color: Color(0xFFFFE08A), fontWeight: FontWeight.bold) : null)]));
     } else if (k == 'join') {
       final lv = ((p['vip'] ?? 0) as num).toInt();
       t = Text.rich(TextSpan(children: [
@@ -552,7 +650,15 @@ class _RoomScreenState extends State<RoomScreen> {
                 child: ListView(
                   reverse: true,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
-                  children: [for (final e in _events.reversed.take(30)) _eventLine(e)],
+                  children: [
+                    for (final e in _events.reversed.take(30)) _eventLine(e),
+                    Container(
+                      margin: const EdgeInsets.only(top: 4, bottom: 6),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(color: gold.withOpacity(.12), borderRadius: BorderRadius.circular(12), border: Border.all(color: gold.withOpacity(.4))),
+                      child: const Text('📌 نتمنى لكم وقت ممتع في altloo\nممنوع الكلام في السياسة أو أي كلام خارج.', style: TextStyle(fontSize: 12, color: Color(0xFFFFE08A), height: 1.5)),
+                    ),
+                  ],
                 ),
               ),
               Padding(
@@ -585,7 +691,9 @@ class _RoomScreenState extends State<RoomScreen> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  _circleBtn(_micOn ? Icons.mic : Icons.mic_off, _toggleMic, on: _micOn),
+                  _circleBtn(Icons.emoji_emotions, _emojiPicker),
+                  const SizedBox(width: 6),
+                  GestureDetector(onLongPress: _micOn ? _leaveSeat : null, child: _circleBtn(_micOn && !_muted ? Icons.mic : Icons.mic_off, _toggleMic, on: _micOn && !_muted)),
                   const SizedBox(width: 6),
                   _circleBtn(_speakerOn ? Icons.volume_up : Icons.volume_off, _toggleSpeaker),
                 ]),
@@ -593,6 +701,26 @@ class _RoomScreenState extends State<RoomScreen> {
             ]),
           ),
           // gift flyers over everything
+          for (final f in _emojis)
+            Positioned(
+              bottom: 90,
+              left: 0,
+              right: 0,
+              child: IgnorePointer(
+                child: TweenAnimationBuilder<double>(
+                  key: ValueKey('em${f['k']}'),
+                  tween: Tween(begin: 0, end: 1),
+                  duration: const Duration(milliseconds: 2300),
+                  builder: (_, v, __) => Opacity(
+                    opacity: v < .8 ? 1 : (1 - v) * 5,
+                    child: Transform.translate(
+                      offset: Offset(0, -260 * v),
+                      child: Transform.scale(scale: 0.6 + 1.2 * (v < .3 ? v / .3 : 1), child: Center(child: Text('${f['e']}', style: const TextStyle(fontSize: 64)))),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           for (final f in _entries) _Entrance(key: ValueKey('e${f['k']}'), e: f['e'] as Map),
           for (final f in _flyers) _GiftFlyer(key: ValueKey(f['k']), e: f['e'] as Map),
           if (_banner != null) _GoldBanner(key: ValueKey('b${_banner!['k']}'), e: _banner!['e'] as Map),
