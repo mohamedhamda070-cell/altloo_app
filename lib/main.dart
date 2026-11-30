@@ -18,6 +18,7 @@ import 'members.dart';
 import 'marquee.dart';
 import 'room.dart';
 import 'update.dart';
+import 'promo.dart';
 import 'wallet.dart';
 
 const supabaseUrl = 'https://xqnkufiguoksdvlrfjqr.supabase.co';
@@ -271,6 +272,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _load();
+    WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) showPromoPopup(context); });
   }
 
   Future<void> _load() async {
