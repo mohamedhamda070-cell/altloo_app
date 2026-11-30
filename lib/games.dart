@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'platformer.dart';
 import 'main.dart' show gold, card, bg, demo;
 
 /// Skill-only games. No coins, no betting, no random payouts.
@@ -53,6 +54,8 @@ class GamesScreen extends StatelessWidget {
       _tile(context, 'النجم الجري', 'اجري واقفز وجمّع النجوم، وانط فوق الأعداء', Icons.directions_run, () => const RunnerGame()),
       const SizedBox(height: 12),
       _tile(context, 'أسئلة وأجوبة', '10 أسئلة، 15 ثانية لكل سؤال', Icons.quiz, () => const QuizGame()),
+      const SizedBox(height: 12),
+      _tile(context, 'مغامرة النجم', '5 مراحل، أعداء، علامات استفهام، نجمة قوة وعلم', Icons.flag, () => const PlatformerGame()),
       const SizedBox(height: 12),
       _tile(context, 'سباق السيارات', 'تفادى السيارات وجمّع النجوم', Icons.sports_score, () => const RaceGame()),
     ]);
