@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'dart:ui' show PlatformDispatcher;
+
 import 'admin.dart';
+import 'dlog.dart';
 import 'banners.dart';
 import 'members.dart';
 import 'room.dart';
@@ -14,6 +17,7 @@ const card = Color(0xFF24170B);
 const gold = Color(0xFFE8B84A);
 const redBanner = Color(0xFF8A2222);
 const livekitUrl = 'wss://altloo-carlax43.livekit.cloud';
+const buildTag = 'b3';
 const demo = bool.fromEnvironment('DEMO');
 const demoSignedIn = bool.fromEnvironment('DEMO_IN');
 const demoRoom = bool.fromEnvironment('DEMO_ROOM');
@@ -26,6 +30,12 @@ Future<void> main() async {
   if (!demo) {
     await Supabase.initialize(url: supabaseUrl, anonKey: supabaseKey);
   }
+  FlutterError.onError = (d) => dlog('flutter error ${d.exceptionAsString()}');
+  PlatformDispatcher.instance.onError = (e, st) {
+    dlog('uncaught $e');
+    return true;
+  };
+  dlog('app start $buildTag');
   runApp(const AltlooApp());
 }
 

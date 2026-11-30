@@ -6,7 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'banners.dart';
 import 'dlog.dart';
 import 'gifts.dart';
-import 'main.dart' show demo, demoGifts, gold, livekitUrl;
+import 'main.dart' show demo, demoGifts, gold, livekitUrl, buildTag;
 
 String fmtCoins(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ',');
 
@@ -28,7 +28,7 @@ class RoomScreen extends StatefulWidget {
 
 class _RoomScreenState extends State<RoomScreen> {
   lk.Room? _room;
-  String _status = 'بيتوصل...';
+  String _status = 'بيتوصل... ()';
   bool _micOn = false;
   List<SeatInfo> _seats = [];
   int _listeners = 0;
@@ -59,7 +59,11 @@ class _RoomScreenState extends State<RoomScreen> {
 
   Future<void> _connect() async {
     try {
-      await dlog('room: start');
+      await dlog('room: start $buildTag');
+      try {
+        await Permission.bluetoothConnect.request();
+        await Permission.microphone.request();
+      } catch (_) {}
       final res = await Supabase.instance.client.functions.invoke(
         'livekit-token',
         body: {'room_id': widget.roomId, 'can_speak': true},
