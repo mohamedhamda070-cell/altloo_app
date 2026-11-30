@@ -32,9 +32,11 @@ subprojects {
 }
 
 subprojects {
-    plugins.withId("com.android.library") {
-        extensions.configure<com.android.build.gradle.LibraryExtension>("android") {
-            compileSdk = 36
+    if (!project.state.executed) {
+        afterEvaluate {
+            extensions.findByName("android")?.let {
+                (it as com.android.build.gradle.BaseExtension).compileSdkVersion(36)
+            }
         }
     }
 }
