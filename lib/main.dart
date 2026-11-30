@@ -487,7 +487,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: ListView(padding: const EdgeInsets.all(16), children: [
           _banner(),
           Row(children: [
-            if (!isOwner) Container(
+            if (isOwner || demo) Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(20), border: Border.all(color: gold.withOpacity(.5))),
               child: Row(children: [
