@@ -289,8 +289,8 @@ class _RoomScreenState extends State<RoomScreen> {
     });
     if (!animate) return;
     if (e['kind'] == 'chat' && '${e['text']}'.startsWith('§e:')) {
-      final uid = '${e['user_id']}';
-      _emojiFly(uid, '${e['text']}'.substring(3));
+      final parts = '${e['text']}'.substring(3).split('|');
+      _emojiFly(parts.length > 1 ? parts[1] : '', parts[0]);
     }
     if (e['kind'] == 'seats') _loadSeats();
     if (e['kind'] == 'tool') {
@@ -742,7 +742,7 @@ class _RoomScreenState extends State<RoomScreen> {
                     return;
                   }
                   try {
-                    await Supabase.instance.client.rpc('send_chat', params: {'p_room': widget.roomId, 'p_text': '§e:$e'});
+                    await Supabase.instance.client.rpc('send_chat', params: {'p_room': widget.roomId, 'p_text': '§e:$e|$_myId'});
                   } catch (_) {}
                 },
                 child: Text(e, style: const TextStyle(fontSize: 38)),
@@ -1101,26 +1101,6 @@ class _RoomScreenState extends State<RoomScreen> {
             ]),
           ),
           // gift flyers over everything
-          for (final f in _emojis)
-            Positioned(
-              bottom: 90,
-              left: 0,
-              right: 0,
-              child: IgnorePointer(
-                child: TweenAnimationBuilder<double>(
-                  key: ValueKey('em${f['k']}'),
-                  tween: Tween(begin: 0, end: 1),
-                  duration: const Duration(milliseconds: 2300),
-                  builder: (_, v, __) => Opacity(
-                    opacity: v < .8 ? 1 : (1 - v) * 5,
-                    child: Transform.translate(
-                      offset: Offset(0, -260 * v),
-                      child: Transform.scale(scale: 0.6 + 1.2 * (v < .3 ? v / .3 : 1), child: Center(child: Text('${f['e']}', style: const TextStyle(fontSize: 64)))),
-                    ),
-                  ),
-                ),
-              ),
-            ),
           for (final f in _entries) (Map.from((f['e'] as Map)['payload'] ?? {}))['fx'] != null ? FxEntrance(key: ValueKey('e${f['k']}'), e: f['e'] as Map) : _Entrance(key: ValueKey('e${f['k']}'), e: f['e'] as Map),
           for (final f in _custom) CustomGiftFx(key: ValueKey('c${f['k']}'), giftId: f['g'] as String),
           for (final f in _flyers) _GiftFlyer(key: ValueKey(f['k']), e: f['e'] as Map),
@@ -1137,7 +1117,28 @@ class _RoomScreenState extends State<RoomScreen> {
     return GestureDetector(
       onTap: () => _seatMenu(s),
       child: Column(children: [
-        VipAvatar(name: s.name, url: pr['avatar_url'] as String?, level: lv, size: 70, speaking: s.speaking),
+        Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+          VipAvatar(name: s.name, url: pr['avatar_url'] as String?, level: lv, size: 70, speaking: s.speaking),
+          for (final f in _emojis)
+            if ('${f['who']}' == s.id)
+              Positioned(
+                top: -6,
+                child: IgnorePointer(
+                  child: TweenAnimationBuilder<double>(
+                    key: ValueKey('em${f['k']}'),
+                    tween: Tween(begin: 0, end: 1),
+                    duration: const Duration(milliseconds: 2300),
+                    builder: (_, v, __) => Opacity(
+                      opacity: v < .75 ? 1 : ((1 - v) * 4).clamp(0, 1).toDouble(),
+                      child: Transform.translate(
+                        offset: Offset(0, -10 * v),
+                        child: Transform.scale(scale: 0.7 + 0.5 * (v < .25 ? v / .25 : 1), child: Text('${f['e']}', style: const TextStyle(fontSize: 34))),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+        ]),
         Text(s.isMe ? '${s.name} (أنت)' : s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
         if (s.speaking) const Padding(padding: EdgeInsets.only(top: 2), child: SpeakingBars()),
         RoleBadge(s.id, size: 9),
