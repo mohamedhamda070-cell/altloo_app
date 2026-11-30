@@ -488,12 +488,18 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
 
   Future<void> _pickAvatar() async {
     if (demo) return;
-    final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 512, imageQuality: 80);
+    final x = await ImagePicker().pickImage(source: ImageSource.gallery);
     if (x == null) return;
     try {
       final bytes = await x.readAsBytes();
-      final path = '${_c.auth.currentUser!.id}/${DateTime.now().millisecondsSinceEpoch}.jpg';
-      await _c.storage.from('avatars').uploadBinary(path, bytes, fileOptions: const FileOptions(contentType: 'image/jpeg'));
+      final isGif = x.name.toLowerCase().endsWith('.gif') || (bytes.length > 3 && bytes[0] == 0x47 && bytes[1] == 0x49 && bytes[2] == 0x46);
+      if (bytes.length > 6 * 1024 * 1024) {
+        setState(() => msg = 'الصورة كبيرة (أكتر من 6 ميجا)');
+        return;
+      }
+      final ext = isGif ? 'gif' : 'jpg';
+      final path = '${_c.auth.currentUser!.id}/${DateTime.now().millisecondsSinceEpoch}.$ext';
+      await _c.storage.from('avatars').uploadBinary(path, bytes, fileOptions: FileOptions(contentType: isGif ? 'image/gif' : 'image/jpeg'));
       final url = _c.storage.from('avatars').getPublicUrl(path);
       await _c.from('profiles').update({'avatar_url': url}).eq('id', _c.auth.currentUser!.id);
       setState(() {

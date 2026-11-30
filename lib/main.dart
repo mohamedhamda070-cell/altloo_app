@@ -7,6 +7,7 @@ import 'dart:ui' show PlatformDispatcher;
 import 'admin.dart';
 import 'dlog.dart';
 import 'dm.dart';
+import 'package:image_picker/image_picker.dart';
 import 'banners.dart';
 import 'members.dart';
 import 'room.dart';
@@ -20,7 +21,7 @@ const card = Color(0xFF24170B);
 const gold = Color(0xFFE8B84A);
 const redBanner = Color(0xFF8A2222);
 const livekitUrl = 'wss://altloo-carlax43.livekit.cloud';
-const buildTag = 'b8';
+const buildTag = 'b9';
 const buildNum = int.fromEnvironment('BUILD_NUM', defaultValue: 0);
 const demo = bool.fromEnvironment('DEMO');
 const demoSignedIn = bool.fromEnvironment('DEMO_IN');
@@ -195,7 +196,9 @@ class SignInScreen extends StatelessWidget {
 class RoomItem {
   final String id, name;
   final int seats;
-  RoomItem(this.id, this.name, this.seats);
+  final String? cover;
+  final int listeners;
+  RoomItem(this.id, this.name, this.seats, {this.cover, this.listeners = 0});
 }
 
 class HomeScreen extends StatefulWidget {
@@ -238,18 +241,19 @@ class _HomeScreenState extends State<HomeScreen> {
     final uid = c.auth.currentUser!.id;
     final p = await c.from('profiles').select().eq('id', uid).single();
     final w = await c.from('wallets').select().eq('user_id', uid).single();
-    final r = await c
-        .from('rooms')
-        .select('id,name,seats')
-        .eq('active', true)
-        .order('created_at', ascending: false);
+    List r;
+    try {
+      r = await c.rpc('rooms_trending');
+    } catch (_) {
+      r = await c.from('rooms').select('id,name,seats,cover_url').eq('active', true).order('created_at', ascending: false);
+    }
     setState(() {
       publicId = p['public_id'] as int;
       name = p['display_name'] as String;
       avatar = p['avatar_url'] as String?;
       isAdmin = p['role'] == 'owner' || p['role'] == 'admin';
       coins = (w['balance'] as num).toInt();
-      rooms = [for (final x in r) RoomItem(x['id'], x['name'], x['seats'])];
+      rooms = [for (final x in r) RoomItem(x['id'], x['name'], x['seats'], cover: x['cover_url'], listeners: ((x['listeners'] ?? 0) as num).toInt())];
       loading = false;
     });
   }
@@ -284,32 +288,85 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _banner() => BannerCarousel(height: 130, showEmpty: isAdmin);
 
+  Future<void> _setCover(RoomItem r) async {
+    if (demo) return;
+    final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 800, imageQuality: 80);
+    if (x == null) return;
+    try {
+      final c = Supabase.instance.client;
+      final path = '${c.auth.currentUser!.id}/room_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      await c.storage.from('avatars').uploadBinary(path, await x.readAsBytes(), fileOptions: const FileOptions(contentType: 'image/jpeg'));
+      await c.from('rooms').update({'cover_url': c.storage.from('avatars').getPublicUrl(path)}).eq('id', r.id);
+      _load();
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('مقدرناش نغير صورة الغرفة (لازم تكون صاحب الغرفة)')));
+    }
+  }
+
+  static const _frames = [
+    [Color(0xFFFFE08A), Color(0xFFB8860B)],
+    [Color(0xFFE8EEF5), Color(0xFF8A97A8)],
+    [Color(0xFFE9A46A), Color(0xFF8B4A1E)],
+  ];
+
+  Widget _shield(String t, List<Color> cs, {double s = 26}) => Container(
+        width: s,
+        height: s * 1.15,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: cs),
+          borderRadius: BorderRadius.only(topLeft: const Radius.circular(6), topRight: const Radius.circular(6), bottomLeft: Radius.circular(s / 2), bottomRight: Radius.circular(s / 2)),
+          border: Border.all(color: Colors.white70, width: 1.2),
+        ),
+        child: Text(t, style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: s * .5)),
+      );
+
   Widget _roomCard(RoomItem r, int i) {
+    final top = i < 3;
+    final fc = top ? _frames[i] : const [Color(0xFF6B4A12), Color(0xFF3A260C)];
     final icons = [Icons.star, Icons.nights_stay, Icons.music_note, Icons.wb_twilight];
     return InkWell(
+      onLongPress: isAdmin ? () => _setCover(r) : null,
       onTap: () => Navigator.push(context,
           MaterialPageRoute(builder: (_) => RoomScreen(roomId: r.id, name: r.name, seats: r.seats))),
       child: Container(
+        padding: EdgeInsets.all(top ? 3.5 : 2),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: gold.withOpacity(.6)),
-          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-              colors: [const Color(0xFF5A3A12), card]),
+          borderRadius: BorderRadius.circular(18),
+          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: fc),
         ),
-        padding: const EdgeInsets.all(12),
-        child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Icon(icons[i % icons.length], color: gold, size: 46),
-          Column(children: [
-            Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-            Text('${r.seats} مقاعد', style: const TextStyle(color: Colors.white54, fontSize: 12)),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(15),
+          child: Stack(fit: StackFit.expand, children: [
+            if (r.cover != null && r.cover!.isNotEmpty)
+              Image.network(r.cover!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: card))
+            else
+              Container(
+                decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [const Color(0xFF5A3A12), card])),
+                child: Center(child: Icon(icons[i % icons.length], color: gold.withOpacity(.85), size: 62)),
+              ),
+            Positioned(
+              left: 0, right: 0, bottom: 0,
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(10, 22, 10, 8),
+                decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Colors.black87])),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                  const SizedBox(height: 2),
+                  Row(children: [
+                    const Icon(Icons.mic, size: 14, color: gold),
+                    Text(' ${r.seats}', style: const TextStyle(fontSize: 12, color: Colors.white70)),
+                    const SizedBox(width: 10),
+                    const Icon(Icons.headphones, size: 14, color: gold),
+                    Text(' ${r.listeners}', style: const TextStyle(fontSize: 12, color: Colors.white70)),
+                  ]),
+                ]),
+              ),
+            ),
+            Positioned(top: 6, right: 8, child: _shield(top ? '${i + 1}' : '', top ? _frames[i] : _frames[2], s: top ? 30 : 22)),
+            if (top) Positioned(top: 8, left: 8, child: Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1), decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(8)), child: Text('TOP ${i + 1}', style: const TextStyle(fontSize: 10, color: gold, fontWeight: FontWeight.bold)))),
           ]),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(10)),
-            child: const Text('دخول', textAlign: TextAlign.center, style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
-          ),
-        ]),
+        ),
       ),
     );
   }
@@ -438,7 +495,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ]),
             ),
             const Spacer(),
-            const Text('الغرف المفتوحة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const Text('🔥 الرائج', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           ]),
           const SizedBox(height: 12),
           if (rooms.isEmpty)
@@ -449,7 +506,7 @@ class _HomeScreenState extends State<HomeScreen> {
             physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: 12,
             crossAxisSpacing: 12,
-            childAspectRatio: 0.9,
+            childAspectRatio: 0.8,
             children: [for (var i = 0; i < rooms.length; i++) _roomCard(rooms[i], i)],
           ),
         ]),
