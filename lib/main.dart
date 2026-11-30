@@ -9,6 +9,7 @@ import 'dlog.dart';
 import 'banners.dart';
 import 'members.dart';
 import 'room.dart';
+import 'update.dart';
 
 const supabaseUrl = 'https://xqnkufiguoksdvlrfjqr.supabase.co';
 const supabaseKey = 'sb_publishable_QX_rqKTHoSZNtPXOB8GIjg_IdYG3EZH';
@@ -17,7 +18,8 @@ const card = Color(0xFF24170B);
 const gold = Color(0xFFE8B84A);
 const redBanner = Color(0xFF8A2222);
 const livekitUrl = 'wss://altloo-carlax43.livekit.cloud';
-const buildTag = 'b3';
+const buildTag = 'b4';
+const buildNum = int.fromEnvironment('BUILD_NUM', defaultValue: 0);
 const demo = bool.fromEnvironment('DEMO');
 const demoSignedIn = bool.fromEnvironment('DEMO_IN');
 const demoRoom = bool.fromEnvironment('DEMO_ROOM');
@@ -408,6 +410,7 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         title: const Text('altloo Eg', style: TextStyle(fontWeight: FontWeight.bold)),
         centerTitle: true,
+        actions: const [UpdateBell()],
       ),
       floatingActionButton: tab == 0
           ? FloatingActionButton.extended(

@@ -19,7 +19,14 @@ jobs:
           channel: stable
       - run: flutter pub get
       - run: dart run flutter_launcher_icons
-      - run: flutter build apk --release
+      - name: Signing key
+        env:
+          KS_B64: ${{ secrets.KS_B64 }}
+          KS_PASS: ${{ secrets.KS_PASS }}
+        run: |
+          echo "$KS_B64" | base64 -d > android/app/altloo.jks
+          printf 'storeFile=altloo.jks\npass=%s\n' "$KS_PASS" > android/key.properties
+      - run: flutter build apk --release --build-number=${{ github.run_number }} --dart-define=BUILD_NUM=${{ github.run_number }}
       - uses: actions/upload-artifact@v4
         with:
           name: altloo-apk
@@ -30,4 +37,4 @@ jobs:
         run: |
           cp build/app/outputs/flutter-apk/app-release.apk altloo-eg.apk
           gh release delete latest -y --cleanup-tag || true
-          gh release create latest altloo-eg.apk --title "altloo Eg latest" --notes "Latest build ${{ github.sha }}"
+          gh release create latest altloo-eg.apk --title "altloo Eg latest" --notes "Latest build ${{ github.sha }} #${{ github.run_number }}"
