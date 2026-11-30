@@ -131,6 +131,8 @@ class Gate extends StatelessWidget {
     if (demo && demoPage == 'vip') return const VipScreen();
     if (demo && demoPage == 'recharge') return const RechargeScreen();
     if (demo && demoPage == 'profile') return const ProfileEditScreen();
+    if (demo && demoPage == 'games') return Scaffold(appBar: AppBar(title: const Text('ألعاب')), body: const GamesScreen());
+    if (demo && demoPage == 'runner') return const RunnerGame();
     if (demo && demoPage == 'store') return Scaffold(appBar: AppBar(title: const Text('المتجر')), body: const StoreScreen());
     if (demo && demoPage == 'card') return const ProfileScreen(publicId: 10015);
     if (demo && demoPage == 'payments') return const PaymentsAdminScreen();
