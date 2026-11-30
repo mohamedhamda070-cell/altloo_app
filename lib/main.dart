@@ -10,6 +10,7 @@ import 'banners.dart';
 import 'members.dart';
 import 'room.dart';
 import 'update.dart';
+import 'wallet.dart';
 
 const supabaseUrl = 'https://xqnkufiguoksdvlrfjqr.supabase.co';
 const supabaseKey = 'sb_publishable_QX_rqKTHoSZNtPXOB8GIjg_IdYG3EZH';
@@ -18,13 +19,14 @@ const card = Color(0xFF24170B);
 const gold = Color(0xFFE8B84A);
 const redBanner = Color(0xFF8A2222);
 const livekitUrl = 'wss://altloo-carlax43.livekit.cloud';
-const buildTag = 'b6';
+const buildTag = 'b7';
 const buildNum = int.fromEnvironment('BUILD_NUM', defaultValue: 0);
 const demo = bool.fromEnvironment('DEMO');
 const demoSignedIn = bool.fromEnvironment('DEMO_IN');
 const demoRoom = bool.fromEnvironment('DEMO_ROOM');
 const demoGifts = bool.fromEnvironment('DEMO_GIFTS');
 const demoMembers = bool.fromEnvironment('DEMO_MEMBERS');
+const demoPage = String.fromEnvironment('DEMO_PAGE');
 const demoAdmin = String.fromEnvironment('DEMO_ADMIN');
 
 Future<void> main() async {
@@ -83,7 +85,12 @@ class Gate extends StatelessWidget {
     if (demo && demoAdmin == 'users') return const UsersAdminScreen();
     if (demo && demoAdmin == 'rooms') return const RoomsAdminScreen();
     if (demo && demoMembers) return const MembersScreen();
-    if (demo && demoRoom) return const RoomScreen(roomId: 'x', name: 'سهرة الشلة', seats: 8);
+    if (demo && demoPage == 'vip') return const VipScreen();
+    if (demo && demoPage == 'recharge') return const RechargeScreen();
+    if (demo && demoPage == 'profile') return const ProfileEditScreen();
+    if (demo && demoPage == 'payments') return const PaymentsAdminScreen();
+    if (demo && demoPage == 'daily') return Builder(builder: (c) { WidgetsBinding.instance.addPostFrameCallback((_) => showDaily(c)); return const Scaffold(); });
+    if (demo && demoRoom) return const RoomScreen(roomId: 'x', name: 'سهرة الشلة', seats: 15);
     if (demo) return demoSignedIn ? const HomeScreen() : const SignInScreen();
     return StreamBuilder<AuthState>(
       stream: Supabase.instance.client.auth.onAuthStateChange,
@@ -322,6 +329,39 @@ class _HomeScreenState extends State<HomeScreen> {
           ]),
         ),
         const SizedBox(height: 14),
+        const SizedBox(height: 0),
+        ListTile(
+            tileColor: card,
+            leading: const Icon(Icons.account_balance_wallet, color: gold),
+            title: const Text('شحن الرصيد'),
+            trailing: const Icon(Icons.chevron_left),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RechargeScreen())),
+          ),
+          const SizedBox(height: 8),
+        ListTile(
+            tileColor: card,
+            leading: const Icon(Icons.workspace_premium, color: gold),
+            title: const Text('VIP'),
+            trailing: const Icon(Icons.chevron_left),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VipScreen())),
+          ),
+          const SizedBox(height: 8),
+        ListTile(
+            tileColor: card,
+            leading: const Icon(Icons.edit, color: gold),
+            title: const Text('تعديل الملف الشخصي'),
+            trailing: const Icon(Icons.chevron_left),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfileEditScreen())),
+          ),
+          const SizedBox(height: 8),
+        ListTile(
+          tileColor: card,
+          leading: const Icon(Icons.event_available, color: gold),
+          title: const Text('التسجيل اليومي'),
+          trailing: const Icon(Icons.chevron_left),
+          onTap: () => showDaily(context),
+        ),
+        const SizedBox(height: 8),
         if (isAdmin)
           ListTile(
             tileColor: card,
@@ -346,6 +386,14 @@ class _HomeScreenState extends State<HomeScreen> {
             title: const Text('إدارة الغرف'),
             trailing: const Icon(Icons.chevron_left),
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RoomsAdminScreen())),
+          ),
+          const SizedBox(height: 8),
+          ListTile(
+            tileColor: card,
+            leading: const Icon(Icons.receipt_long, color: gold),
+            title: const Text('طلبات الشحن والاشتراك'),
+            trailing: const Icon(Icons.chevron_left),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PaymentsAdminScreen())),
           ),
           const SizedBox(height: 8),
           ListTile(

@@ -16,6 +16,8 @@ const _emoji = {
   'dz': '🇩🇿', 'tn': '🇹🇳', 'jo': '🇯🇴', 'lb': '🇱🇧', 'iq': '🇮🇶', 'sd': '🇸🇩',
 };
 
+String giftEmoji(String icon) => _emoji[icon] ?? '🎁';
+
 const _cats = {
   'hot': 'الأكثر طلب',
   'lucky': 'الحظ',
