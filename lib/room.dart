@@ -45,6 +45,9 @@ class _RoomScreenState extends State<RoomScreen> {
   bool _fxOff = false;
   bool _roomLocked = false;
   bool _lockedOut = false;
+  bool _roomOwner = false;
+  bool _appOwner = false;
+  Set<String> _ghosts = {};
   int _theme = 0;
   static const _themes = [
     [Color(0xFF0D1B3A), Color(0xFF3B2A5A), Color(0xFFB5603A), Color(0xFF2A150A)],
@@ -88,6 +91,7 @@ class _RoomScreenState extends State<RoomScreen> {
     if (demo) {
       _loadDemo();
       if (demoGifts) WidgetsBinding.instance.addPostFrameCallback((_) => _gifts());
+      if (const bool.fromEnvironment('DEMO_PIN')) WidgetsBinding.instance.addPostFrameCallback((_) => _askPin('الغرفة دي مقفولة. اكتب الباسورد'));
     } else {
       _connect();
     }
@@ -144,20 +148,45 @@ class _RoomScreenState extends State<RoomScreen> {
         _coins = (w['balance'] as num).toInt();
         final p = await c.from('profiles').select('role,public_id').eq('id', c.auth.currentUser!.id).single();
         _admin = p['role'] == 'owner' || p['role'] == 'admin';
+        _appOwner = p['role'] == 'owner';
         _myId = '${p['public_id']}';
         final r = await c.from('rooms').select('owner_id,locked,theme').eq('id', widget.roomId).single();
         _host = _admin || r['owner_id'] == c.auth.currentUser!.id;
         _roomLocked = r['locked'] == true;
         _theme = ((r['theme'] ?? 0) as num).toInt().clamp(0, 5);
-        if (_roomLocked && !_host) _lockedOut = true;
+        _roomOwner = r['owner_id'] == c.auth.currentUser!.id;
+        if (_roomLocked && !_roomOwner && !_appOwner) _lockedOut = true;
+        try {
+          final g = await c.rpc('get_ghosts') as List;
+          _ghosts = {for (final x in g) '${x['public_id']}'};
+        } catch (_) {}
         try {
           final op = await c.from('profiles').select('public_id').eq('id', r['owner_id']).single();
           _ownerPid = (op['public_id'] as num).toInt();
         } catch (_) {}
       } catch (_) {}
       if (_lockedOut) {
-        if (mounted) setState(() => _status = 'الغرفة مقفولة من صاحبها');
-        return;
+        if (mounted) setState(() => _status = 'الغرفة مقفولة');
+        await Future.delayed(const Duration(milliseconds: 300));
+        var ok = false;
+        for (var t = 0; t < 3 && mounted && !ok; t++) {
+          final pin = await _askPin(t == 0 ? 'الغرفة دي مقفولة. اكتب الباسورد' : 'الباسورد غلط، جرب تاني');
+          if (pin == null) break;
+          try {
+            ok = (await c.rpc('check_room_pin', params: {'p_room': widget.roomId, 'p_pin': pin})) == true;
+          } catch (_) {
+            if (mounted) setState(() => _status = 'محاولات كتير. جرب بعد شوية.');
+            return;
+          }
+        }
+        if (!ok) {
+          if (mounted) {
+            setState(() => _status = 'مقدرناش ندخل الغرفة المقفولة');
+            Navigator.pop(context);
+          }
+          return;
+        }
+        if (mounted) setState(() => _status = 'بيتوصل...');
       }
       await dlog('room: creating Room');
       final room = lk.Room();
@@ -183,12 +212,14 @@ class _RoomScreenState extends State<RoomScreen> {
       _refresh();
       if (mounted) setState(() => _status = '');
       _startEvents();
-      try {
-        await c.rpc('post_join', params: {'p_room': widget.roomId});
-      } catch (_) {}
-      try {
-        await c.rpc('notify_room_enter', params: {'p_room': widget.roomId});
-      } catch (_) {}
+      if (!_appOwner) {
+        try {
+          await c.rpc('post_join', params: {'p_room': widget.roomId});
+        } catch (_) {}
+        try {
+          await c.rpc('notify_room_enter', params: {'p_room': widget.roomId});
+        } catch (_) {}
+      }
     } catch (e) {
       final t = e.toString();
       await dlog('room: connect error $t');
@@ -346,9 +377,11 @@ class _RoomScreenState extends State<RoomScreen> {
   void _refresh() {
     final room = _room;
     if (room == null || !mounted) return;
+    final seatedIds = {for (final r in _dbSeats.values) '${r['public_id']}'};
     final all = <lk.Participant>[
       if (room.localParticipant != null) room.localParticipant!,
-      ...room.remoteParticipants.values,
+      for (final rp in room.remoteParticipants.values)
+        if (!_ghosts.contains(rp.identity) || seatedIds.contains(rp.identity)) rp,
     ];
     lk.TrackPublication? micPub(lk.Participant p) => p.getTrackPublicationBySource(lk.TrackSource.microphone);
     final onMic = all.where((p) => micPub(p) != null).toList();
@@ -1122,6 +1155,41 @@ class _RoomScreenState extends State<RoomScreen> {
     );
   }
 
+  Future<String?> _askPin(String title, {bool confirmSet = false}) {
+    final c = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: Text(title),
+          content: TextField(controller: c, obscureText: true, keyboardType: TextInputType.visiblePassword, maxLength: 12, decoration: InputDecoration(hintText: confirmSet ? 'باسورد (4 حروف أو أرقام على الأقل)' : 'الباسورد')),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('تأكيد')),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _lockWithPin() async {
+    if (_roomLocked) {
+      if (demo) return setState(() => _roomLocked = false);
+      _rpc('set_room_pin', {'p_room': widget.roomId, 'p_pin': ''}, 'الغرفة اتفتحت');
+      return;
+    }
+    final pin = await _askPin('حط باسورد للغرفة', confirmSet: true);
+    if (pin == null) return;
+    if (pin.length < 4) {
+      _msg('الباسورد لازم 4 على الأقل');
+      return;
+    }
+    if (demo) return setState(() => _roomLocked = true);
+    _rpc('set_room_pin', {'p_room': widget.roomId, 'p_pin': pin}, 'الغرفة اتقفلت بباسورد');
+  }
+
   void _tool(String k, int v, String ok) {
     if (demo) {
       setState(() {
@@ -1173,7 +1241,7 @@ class _RoomScreenState extends State<RoomScreen> {
                     _toolTile(_speakerOn ? Icons.volume_up : Icons.volume_off, 'كتم الغرفة', () => both(_toggleSpeaker), on: !_speakerOn),
                     _toolTile(Icons.auto_awesome, 'تعطيل المؤثرات', () => both(() => setState(() => _fxOff = !_fxOff)), on: _fxOff),
                     _toolTile(Icons.emoji_events, 'إخفاء جوائز الغرف الأخرى', () => both(() => hidePrizes = !hidePrizes), on: hidePrizes),
-                    if (_host) _toolTile(_roomLocked ? Icons.lock : Icons.lock_open, _roomLocked ? 'افتح الغرفة' : 'قفل الغرفة', () { Navigator.pop(ctx); _tool('lock', _roomLocked ? 0 : 1, _roomLocked ? 'الغرفة اتفتحت' : 'الغرفة اتقفلت'); }, on: _roomLocked),
+                    if (_roomOwner || _appOwner || demo) _toolTile(_roomLocked ? Icons.lock : Icons.lock_open, _roomLocked ? 'افتح الغرفة' : 'قفل بباسورد', () { Navigator.pop(ctx); _lockWithPin(); }, on: _roomLocked),
                     if (_host) _toolTile(Icons.cleaning_services, 'مسح الدردشة', () { Navigator.pop(ctx); _tool('clear_chat', 0, 'اتمسحت الدردشة'); }),
                     if (_host) _toolTile(Icons.favorite_border, 'مسح الجاذبية', () { Navigator.pop(ctx); _tool('clear_charm', 0, 'اتصفّرت الجاذبية'); }),
                   ]),
