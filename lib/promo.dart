@@ -49,11 +49,27 @@ class _PromoPopupState extends State<_PromoPopup> {
   final pc = PageController(viewportFraction: .78);
   int i = 0;
 
-  static const cards = [
+  List<List<String>> cards = [
     ['أسطورة', 'الشحن', '💎', 'اشحن وكن من الأساطير', 'recharge'],
     ['Pretty', 'ID', '🛡️', 'رقم مميز يعبّر عنك', 'id'],
     ['دعوة', 'الأصدقاء', '🎁', 'ادعو صحابك وخدوا مكافأة', 'invite'],
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCards();
+  }
+
+  Future<void> _loadCards() async {
+    if (demo) return;
+    try {
+      final r = await Supabase.instance.client.from('popup_cards').select('t1,t2,icon,sub,action').eq('active', true).order('sort') as List;
+      if (r.isNotEmpty && mounted) {
+        setState(() => cards = [for (final x in r) ['${x['t1']}', '${x['t2']}', '${x['icon']}', '${x['sub']}', '${x['action']}']]);
+      }
+    } catch (_) {}
+  }
 
   Widget _card(List<String> c, bool on) {
     return AnimatedScale(

@@ -1031,7 +1031,6 @@ class _RoomScreenState extends State<RoomScreen> {
                   decoration: BoxDecoration(color: Colors.black45, borderRadius: BorderRadius.circular(12)),
                   child: Text(_status, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 13)),
                 ),
-              const Padding(padding: EdgeInsets.fromLTRB(14, 4, 14, 0), child: BannerCarousel(height: 44)),
               Expanded(
                 flex: 5,
                 child: GridView.count(

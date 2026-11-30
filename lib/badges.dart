@@ -64,20 +64,45 @@ class RoleBadge extends StatelessWidget {
 }
 
 
-/// Ornate "ID" chip: red shield with ID, the number, and the title tag (e.g. أسطورة الشحن) next to it.
-class IdChip extends StatelessWidget {
+/// Ornate "ID" chip: red shield with ID, the number in shifting colors, and the title tag next to it.
+/// Every ID animates; pretty IDs (short, repeated or sequential digits) also glow.
+bool isPrettyId(int id) {
+  final d = '$id';
+  if (d.length <= 5) return true;
+  if (RegExp(r'^(\d)\1+$').hasMatch(d)) return true;
+  if (RegExp(r'(\d)\1{3,}').hasMatch(d)) return true;
+  if ('0123456789'.contains(d) || '9876543210'.contains(d)) return true;
+  return false;
+}
+
+class IdChip extends StatefulWidget {
   final int publicId;
   const IdChip(this.publicId, {super.key});
   @override
+  State<IdChip> createState() => _IdChipState();
+}
+
+class _IdChipState extends State<IdChip> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 3))..repeat();
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final publicId = widget.publicId;
     final legend = const ['legend', 'agent', 'host_agent', 'host'].contains(Badges.of(publicId));
+    final pretty = isPrettyId(publicId);
     return Row(mainAxisSize: MainAxisSize.min, children: [
       Container(
-        padding: const EdgeInsetsDirectional.fromSTEB(4, 3, 12, 3),
+        padding: const EdgeInsetsDirectional.fromSTEB(4, 3, 8, 3),
         decoration: BoxDecoration(
           gradient: const LinearGradient(colors: [Color(0xFF7A4A08), Color(0xFFFFD36B), Color(0xFF7A4A08)]),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: const Color(0xFFFFF0B0), width: 1.2),
+          boxShadow: pretty ? [BoxShadow(color: const Color(0xFFFFD36B).withOpacity(.55), blurRadius: 8)] : null,
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Container(
@@ -85,8 +110,23 @@ class IdChip extends StatelessWidget {
             decoration: BoxDecoration(color: const Color(0xFFB3122B), borderRadius: BorderRadius.circular(8), border: Border.all(color: const Color(0xFFFFD36B), width: 1.2)),
             child: const Text('ID', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900)),
           ),
-          const SizedBox(width: 6),
-          Text('$publicId', style: const TextStyle(color: Colors.black, fontSize: 13, fontWeight: FontWeight.w900)),
+          const SizedBox(width: 5),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+            decoration: BoxDecoration(color: Colors.black.withOpacity(.82), borderRadius: BorderRadius.circular(9)),
+            child: AnimatedBuilder(
+              animation: _c,
+              builder: (_, __) {
+                final t = _c.value * 360;
+                Color h(double o) => HSVColor.fromAHSV(1, (t + o) % 360, .75, 1).toColor();
+                return ShaderMask(
+                  blendMode: BlendMode.srcIn,
+                  shaderCallback: (r) => LinearGradient(colors: [h(0), h(70), h(140), h(210)]).createShader(r),
+                  child: Text('$publicId', style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w900)),
+                );
+              },
+            ),
+          ),
         ]),
       ),
       if (legend) ...[
