@@ -9,6 +9,7 @@ import 'banners.dart';
 import 'dlog.dart';
 import 'dm.dart';
 import 'social.dart';
+import 'store.dart';
 import 'gifts.dart';
 import 'main.dart' show demo, demoGifts, gold, livekitUrl, buildTag;
 import 'vipframe.dart';
@@ -237,7 +238,8 @@ class _RoomScreenState extends State<RoomScreen> {
   void _entry(Map e) {
     final key = _fxKey++;
     setState(() => _entries.add({'k': key, 'e': e}));
-    Timer(const Duration(milliseconds: 2600), () {
+    final hasFx = (Map.from(e['payload'] ?? {}))['fx'] != null;
+    Timer(Duration(milliseconds: hasFx ? 4300 : 2600), () {
       if (mounted) setState(() => _entries.removeWhere((f) => f['k'] == key));
     });
   }
@@ -578,6 +580,7 @@ class _RoomScreenState extends State<RoomScreen> {
     if (k == 'chat') {
       final me = '${_prof[_myId]?['display_name'] ?? ''}';
       final mention = me.isNotEmpty && '${e['text']}'.contains('@$me');
+      final bub = bubbleColors('${p['bubble'] ?? ''}');
       t = Text.rich(TextSpan(children: [TextSpan(text: '$n: ', style: const TextStyle(color: gold, fontWeight: FontWeight.bold)), TextSpan(text: '${e['text']}', style: mention ? const TextStyle(color: Color(0xFFFFE08A), fontWeight: FontWeight.bold) : null)]));
     } else if (k == 'join') {
       final lv = ((p['vip'] ?? 0) as num).toInt();
@@ -602,7 +605,10 @@ class _RoomScreenState extends State<RoomScreen> {
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 2),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(color: Colors.black45, borderRadius: BorderRadius.circular(14)),
+        decoration: BoxDecoration(
+            color: k == 'chat' && bubbleColors('${p['bubble'] ?? ''}') != null ? null : Colors.black45,
+            gradient: k == 'chat' && bubbleColors('${p['bubble'] ?? ''}') != null ? LinearGradient(colors: bubbleColors('${p['bubble'] ?? ''}')!) : null,
+            borderRadius: BorderRadius.circular(14)),
         child: DefaultTextStyle(style: const TextStyle(fontSize: 13, color: Colors.white), child: t),
       ),
     );
@@ -730,7 +736,7 @@ class _RoomScreenState extends State<RoomScreen> {
                 ),
               ),
             ),
-          for (final f in _entries) _Entrance(key: ValueKey('e${f['k']}'), e: f['e'] as Map),
+          for (final f in _entries) (Map.from((f['e'] as Map)['payload'] ?? {}))['fx'] != null ? FxEntrance(key: ValueKey('e${f['k']}'), e: f['e'] as Map) : _Entrance(key: ValueKey('e${f['k']}'), e: f['e'] as Map),
           for (final f in _flyers) _GiftFlyer(key: ValueKey(f['k']), e: f['e'] as Map),
           if (_banner != null) _GoldBanner(key: ValueKey('b${_banner!['k']}'), e: _banner!['e'] as Map),
         ]),

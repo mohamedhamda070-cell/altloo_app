@@ -8,6 +8,7 @@ import 'admin.dart';
 import 'dlog.dart';
 import 'dm.dart';
 import 'social.dart';
+import 'store.dart';
 import 'package:image_picker/image_picker.dart';
 import 'banners.dart';
 import 'members.dart';
@@ -22,7 +23,7 @@ const card = Color(0xFF24170B);
 const gold = Color(0xFFE8B84A);
 const redBanner = Color(0xFF8A2222);
 const livekitUrl = 'wss://altloo-carlax43.livekit.cloud';
-const buildTag = 'b11';
+const buildTag = 'b12';
 const buildNum = int.fromEnvironment('BUILD_NUM', defaultValue: 0);
 const demo = bool.fromEnvironment('DEMO');
 const demoSignedIn = bool.fromEnvironment('DEMO_IN');
@@ -91,6 +92,7 @@ class Gate extends StatelessWidget {
     if (demo && demoPage == 'vip') return const VipScreen();
     if (demo && demoPage == 'recharge') return const RechargeScreen();
     if (demo && demoPage == 'profile') return const ProfileEditScreen();
+    if (demo && demoPage == 'store') return Scaffold(appBar: AppBar(title: const Text('المتجر')), body: const StoreScreen());
     if (demo && demoPage == 'card') return const ProfileScreen(publicId: 10015);
     if (demo && demoPage == 'payments') return const PaymentsAdminScreen();
     if (demo && demoPage == 'daily') return Builder(builder: (c) { WidgetsBinding.instance.addPostFrameCallback((_) => showDaily(c)); return const Scaffold(); });
@@ -562,7 +564,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       body: loading
           ? const Center(child: CircularProgressIndicator())
-          : [_rooms(), _soon('المتجر'), const MessagesTab(), _account()][tab],
+          : [_rooms(), const StoreScreen(), const MessagesTab(), _account()][tab],
     );
   }
 }

@@ -38,6 +38,7 @@ dependencies:
   permission_handler: ^11.3.1
   image_picker: ^1.1.2
   url_launcher: ^6.3.0
+  audioplayers: ^6.1.0
   material_ui: ^1.1.0
 
   # The following adds the Cupertino Icons font to your application.
@@ -69,6 +70,7 @@ flutter:
   assets:
     - assets/logo.jpg
     - assets/vip/
+    - assets/fx/
 
   # To add assets to your application, add an assets section, like this:
   # assets:
