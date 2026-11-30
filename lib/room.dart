@@ -69,10 +69,14 @@ class _RoomScreenState extends State<RoomScreen> {
         body: {'room_id': widget.roomId, 'can_speak': true},
       );
       await dlog('room: token ok');
+      await dlog('room: data type ${res.data.runtimeType}');
       final data = res.data as Map;
+      await dlog('room: creating Room');
       final room = lk.Room();
+      await dlog('room: Room created');
       room.addListener(_refresh);
       final l = room.createListener();
+      await dlog('room: listener ok');
       l.on<lk.RoomDisconnectedEvent>((e) => dlog('room: disconnected ${e.reason}'));
       try {
         final c = Supabase.instance.client;
