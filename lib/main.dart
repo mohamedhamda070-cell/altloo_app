@@ -7,6 +7,7 @@ import 'dart:ui' show PlatformDispatcher;
 import 'admin.dart';
 import 'dlog.dart';
 import 'dm.dart';
+import 'social.dart';
 import 'package:image_picker/image_picker.dart';
 import 'banners.dart';
 import 'members.dart';
@@ -21,7 +22,7 @@ const card = Color(0xFF24170B);
 const gold = Color(0xFFE8B84A);
 const redBanner = Color(0xFF8A2222);
 const livekitUrl = 'wss://altloo-carlax43.livekit.cloud';
-const buildTag = 'b10';
+const buildTag = 'b11';
 const buildNum = int.fromEnvironment('BUILD_NUM', defaultValue: 0);
 const demo = bool.fromEnvironment('DEMO');
 const demoSignedIn = bool.fromEnvironment('DEMO_IN');
@@ -90,6 +91,7 @@ class Gate extends StatelessWidget {
     if (demo && demoPage == 'vip') return const VipScreen();
     if (demo && demoPage == 'recharge') return const RechargeScreen();
     if (demo && demoPage == 'profile') return const ProfileEditScreen();
+    if (demo && demoPage == 'card') return const ProfileScreen(publicId: 10015);
     if (demo && demoPage == 'payments') return const PaymentsAdminScreen();
     if (demo && demoPage == 'daily') return Builder(builder: (c) { WidgetsBinding.instance.addPostFrameCallback((_) => showDaily(c)); return const Scaffold(); });
     if (demo && demoRoom) return const RoomScreen(roomId: 'x', name: 'سهرة الشلة', seats: 15);
@@ -391,7 +393,22 @@ class _HomeScreenState extends State<HomeScreen> {
           ]),
         ),
         const SizedBox(height: 14),
-        const SizedBox(height: 0),
+        ListTile(
+          tileColor: card,
+          leading: const Icon(Icons.person, color: gold),
+          title: const Text('ملفي الشخصي وجدار الهدايا'),
+          trailing: const Icon(Icons.chevron_left),
+          onTap: () => openProfile(context, publicId ?? 0),
+        ),
+        const SizedBox(height: 8),
+        ListTile(
+          tileColor: card,
+          leading: const Icon(Icons.settings, color: gold),
+          title: const Text('الإعدادات'),
+          trailing: const Icon(Icons.chevron_left),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen())),
+        ),
+        const SizedBox(height: 8),
         ListTile(
             tileColor: card,
             leading: const Icon(Icons.account_balance_wallet, color: gold),
@@ -520,7 +537,7 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         title: const Text('altloo Eg', style: TextStyle(fontWeight: FontWeight.bold)),
         centerTitle: true,
-        actions: const [UpdateBell()],
+        actions: const [NotifBell(), UpdateBell()],
       ),
       floatingActionButton: tab == 0
           ? FloatingActionButton.extended(
@@ -538,14 +555,14 @@ class _HomeScreenState extends State<HomeScreen> {
         onDestinationSelected: (i) => setState(() => tab = i),
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home, color: Colors.black), label: 'الغرف'),
+          NavigationDestination(icon: Icon(Icons.storefront_outlined), selectedIcon: Icon(Icons.storefront, color: Colors.black), label: 'المتجر'),
           NavigationDestination(icon: Icon(Icons.chat_bubble_outline), selectedIcon: Icon(Icons.chat_bubble, color: Colors.black), label: 'الرسائل'),
-          NavigationDestination(icon: Icon(Icons.casino_outlined), selectedIcon: Icon(Icons.casino, color: Colors.black), label: 'الألعاب'),
           NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person, color: Colors.black), label: 'حسابي'),
         ],
       ),
       body: loading
           ? const Center(child: CircularProgressIndicator())
-          : [_rooms(), const MessagesTab(), _soon('الألعاب'), _account()][tab],
+          : [_rooms(), _soon('المتجر'), const MessagesTab(), _account()][tab],
     );
   }
 }

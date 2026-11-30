@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'banners.dart';
 import 'dlog.dart';
 import 'dm.dart';
+import 'social.dart';
 import 'gifts.dart';
 import 'main.dart' show demo, demoGifts, gold, livekitUrl, buildTag;
 import 'vipframe.dart';
@@ -489,6 +490,14 @@ class _RoomScreenState extends State<RoomScreen> {
                   _leaveSeat();
                 },
               ),
+            ListTile(
+              leading: const Icon(Icons.person, color: gold),
+              title: const Text('الملف الشخصي'),
+              onTap: () {
+                Navigator.pop(ctx);
+                openProfile(context, int.tryParse(s.id) ?? 0);
+              },
+            ),
             ListTile(
               leading: const Icon(Icons.alternate_email, color: gold),
               title: const Text('منشن في الشات'),
