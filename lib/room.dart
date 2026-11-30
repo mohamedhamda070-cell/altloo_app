@@ -10,6 +10,7 @@ import 'dlog.dart';
 import 'dm.dart';
 import 'social.dart';
 import 'store.dart';
+import 'music.dart';
 import 'gifts.dart';
 import 'main.dart' show demo, demoGifts, gold, livekitUrl, buildTag;
 import 'vipframe.dart';
@@ -35,6 +36,7 @@ class _RoomScreenState extends State<RoomScreen> {
   String _status = 'بيتوصل...';
   bool _micOn = false; // sitting on a mic seat
   bool _muted = false;
+  final RoomMusic _music = RoomMusic();
   final List<Map> _emojis = [];
   bool _speakerOn = true;
   List<SeatInfo> _seats = [];
@@ -168,6 +170,12 @@ class _RoomScreenState extends State<RoomScreen> {
       for (final e in old.reversed) {
         _ingest(Map.from(e), animate: false);
       }
+      for (final e in old) {
+        if (e['kind'] == 'music') {
+          _music.handle(Map.from(e), live: false, onChange: () { if (mounted) setState(() {}); });
+          break;
+        }
+      }
     } catch (e) {
       dlog('events load: $e');
     }
@@ -214,6 +222,7 @@ class _RoomScreenState extends State<RoomScreen> {
       final uid = '${e['user_id']}';
       _emojiFly(uid, '${e['text']}'.substring(3));
     }
+    if (e['kind'] == 'music') _music.handle(e, live: true, onChange: () { if (mounted) setState(() {}); });
     if (e['kind'] == 'gift') _fx(e);
     if (e['kind'] == 'join') _entry(e);
     if (e['kind'] == 'kick') {
@@ -545,6 +554,7 @@ class _RoomScreenState extends State<RoomScreen> {
   @override
   void dispose() {
     _poll?.cancel();
+    _music.dispose();
     _ch?.unsubscribe();
     _chat.dispose();
     _room?.removeListener(_refresh);
@@ -635,6 +645,20 @@ class _RoomScreenState extends State<RoomScreen> {
                   _chip(Icons.headphones, '$_listeners'),
                   const SizedBox(width: 6),
                   _chip(Icons.monetization_on, fmtCoins(_coins)),
+                  if (_music.playing)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: InkWell(
+                        onTap: () => setState(() => _music.toggleLocalMute()),
+                        child: _chip(_music.localMuted ? Icons.music_off : Icons.music_note, _music.localMuted ? 'مكتوم' : _music.title),
+                      ),
+                    ),
+                  if (_host)
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => hostMusicSheet(context, widget.roomId, _music.playing),
+                      icon: const Icon(Icons.library_music, color: gold, size: 22),
+                    ),
                   const Spacer(),
                   Flexible(child: Text(widget.name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: gold))),
                   IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_forward, color: gold)),
