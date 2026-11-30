@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'main.dart' show demo, gold, card, bg;
 import 'vipframe.dart';
+import 'agents.dart';
 
 String _f(num n) => n.toInt().toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ',');
 SupabaseClient get _c => Supabase.instance.client;
@@ -26,6 +27,9 @@ class _RechargeScreenState extends State<RechargeScreen> {
   List<Map> packs = [];
   List<Map> mine = [];
   final note = TextEditingController();
+  final ex = TextEditingController();
+  int tab = const String.fromEnvironment('DEMO_TAB') == '1' ? 1 : 0;
+  int dia = 0;
   int vipEgp = 1000;
   int coins = 0;
   String? pack;
@@ -43,6 +47,7 @@ class _RechargeScreenState extends State<RechargeScreen> {
     if (demo) {
       setState(() {
         coins = 125000;
+        dia = 24000;
         packs = [
           for (final p in [[2500, 50], [5000, 100], [12500, 250], [25000, 500], [50000, 1000], [125000, 2500]]) {'id': 'p${p[0]}', 'coins': p[0], 'price_egp': p[1]}
         ];
@@ -60,6 +65,7 @@ class _RechargeScreenState extends State<RechargeScreen> {
         packs = [for (final x in pk) Map.from(x)];
         if (packs.isNotEmpty) pack = packs[packs.length > 2 ? 2 : 0]['id'];
         coins = (w['balance'] as num).toInt();
+        dia = ((w['diamonds'] ?? 0) as num).toInt();
         mine = [for (final x in m) Map.from(x)];
       });
     } catch (_) {
@@ -68,6 +74,32 @@ class _RechargeScreenState extends State<RechargeScreen> {
   }
 
   Map? get _pk => packs.where((p) => p['id'] == pack).cast<Map?>().firstWhere((_) => true, orElse: () => null);
+
+  Future<void> _exchange() async {
+    final n = int.tryParse(ex.text.trim()) ?? 0;
+    if (n < 100 || n % 100 != 0) {
+      setState(() => msg = 'الكمية لازم تكون من مضاعفات 100 وأقل حاجة 100');
+      return;
+    }
+    if (n > dia) {
+      setState(() => msg = 'رصيد الألماس مش كفاية');
+      return;
+    }
+    if (demo) {
+      setState(() { dia -= n; coins += n ~/ 2; msg = 'تم التبديل ✅'; ex.clear(); });
+      return;
+    }
+    setState(() => busy = true);
+    try {
+      await _c.rpc('exchange_diamonds', params: {'p_amount': n});
+      msg = 'تم التبديل ✅';
+      ex.clear();
+      await _load();
+    } catch (_) {
+      msg = 'حصل خطأ في التبديل';
+    }
+    if (mounted) setState(() => busy = false);
+  }
 
   Future<void> _submit() async {
     if (busy) return;
@@ -80,7 +112,7 @@ class _RechargeScreenState extends State<RechargeScreen> {
       msg = '';
     });
     try {
-      await _c.rpc('request_recharge', params: {'p_kind': widget.vip ? 'vip' : 'coins', 'p_pack': widget.vip ? null : pack, 'p_note': note.text.trim()});
+      await _c.rpc('request_recharge', params: {'p_kind': widget.vip ? 'vip' : (tab == 1 ? 'diamonds' : 'coins'), 'p_pack': widget.vip ? null : pack, 'p_note': note.text.trim()});
       msg = 'طلبك اتبعت ✅ هنتواصل معاك من خدمة العملاء قريب.';
       note.clear();
       await _load();
@@ -97,45 +129,119 @@ class _RechargeScreenState extends State<RechargeScreen> {
     return _rtl(Scaffold(
       appBar: AppBar(title: Text(widget.vip ? 'اشتراك VIP (٣٠ يوم)' : 'شحن الرصيد')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
+        if (!widget.vip)
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: gold.withOpacity(.6))),
+            child: Row(children: [
+              for (final t in const [[0, 'عملات'], [1, 'ألماس']])
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () => setState(() { tab = t[0] as int; msg = ''; }),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), gradient: tab == t[0] ? const LinearGradient(colors: [Color(0xFFFFA800), Color(0xFFFFE066)]) : null),
+                      alignment: Alignment.center,
+                      child: Text('${t[1]}', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: tab == t[0] ? Colors.black : Colors.white60)),
+                    ),
+                  ),
+                ),
+            ]),
+          ),
         Container(
           padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), gradient: const LinearGradient(colors: [Color(0xFF4A2A8A), Color(0xFF8A3FD0)])),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), gradient: LinearGradient(colors: tab == 1 && !widget.vip ? const [Color(0xFF5B2BB5), Color(0xFFB07BFF)] : const [Color(0xFF8A5A08), Color(0xFFFFD36B)])),
           child: Row(children: [
-            const Icon(Icons.monetization_on, color: gold, size: 40),
+            Icon(tab == 1 && !widget.vip ? Icons.diamond : Icons.monetization_on, color: tab == 1 && !widget.vip ? Colors.white : Colors.black87, size: 40),
             const SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('رصيدك', style: TextStyle(color: Colors.white70)),
-              Text(_f(coins), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+              Text(tab == 1 && !widget.vip ? 'رصيد الألماس' : 'رصيدك', style: TextStyle(color: tab == 1 && !widget.vip ? Colors.white70 : Colors.black54)),
+              Text(_f(tab == 1 && !widget.vip ? dia : coins), style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: tab == 1 && !widget.vip ? Colors.white : Colors.black)),
             ])),
           ]),
         ),
+        if (!widget.vip)
+          GestureDetector(
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AgentsScreen())),
+            child: Container(
+              margin: const EdgeInsets.only(top: 12),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), gradient: const LinearGradient(colors: [Color(0xFF0B3A24), Color(0xFF1F7A45)]), border: Border.all(color: gold.withOpacity(.7))),
+              child: Row(children: const [
+                Icon(Icons.support_agent, color: gold, size: 34),
+                SizedBox(width: 12),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('وكالة الشحن', style: TextStyle(color: gold, fontSize: 20, fontWeight: FontWeight.w900)),
+                  Text('اختار وكيل شحن للحصول على أسعار أفضل', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                ])),
+                Icon(Icons.chevron_left, color: gold),
+              ]),
+            ),
+          ),
         const SizedBox(height: 16),
         if (!widget.vip) ...[
-          const Text('اختار الباقة', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
+          if (tab == 0) const Text('اختار الباقة', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
           GridView.count(
-            crossAxisCount: 3, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), mainAxisSpacing: 8, crossAxisSpacing: 8, childAspectRatio: 1.15,
+            crossAxisCount: 3, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), mainAxisSpacing: 8, crossAxisSpacing: 8, childAspectRatio: 0.85,
             children: [
               for (final p in packs)
                 InkWell(
-                  onTap: () => setState(() => pack = p['id']),
+                  onTap: () {
+                    if (tab == 1) {
+                      ex.text = '${(p['coins'] as num).toInt() * 2}';
+                      _exchange();
+                    } else {
+                      setState(() => pack = p['id']);
+                    }
+                  },
                   child: Container(
-                    decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(14), border: Border.all(color: pack == p['id'] ? gold : Colors.white12, width: pack == p['id'] ? 2 : 1)),
-                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      const Icon(Icons.monetization_on, color: gold, size: 22),
-                      Text(_f(p['coins']), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                      Text('${p['price_egp']} جنيه', style: const TextStyle(color: Colors.white60, fontSize: 12)),
+                    clipBehavior: Clip.antiAlias,
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFF1D0), Color(0xFFFFD98A)]), border: Border.all(color: tab == 0 && pack == p['id'] ? Colors.white : const Color(0xFFFFA800), width: tab == 0 && pack == p['id'] ? 3 : 1)),
+                    child: Column(children: [
+                      Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        Text(_f(p['coins']), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: Color(0xFF3A2400))),
+                        const SizedBox(height: 4),
+                        const Icon(Icons.monetization_on, color: Color(0xFFE59A00), size: 30),
+                      ])),
+                      Container(
+                        height: 30,
+                        alignment: Alignment.center,
+                        color: tab == 1 ? const Color(0xFF5B2BB5) : const Color(0xFFFFB800),
+                        child: tab == 1
+                            ? Row(mainAxisAlignment: MainAxisAlignment.center, children: [Text(_f((p['coins'] as num) * 2), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)), const SizedBox(width: 3), const Icon(Icons.diamond, size: 14, color: Color(0xFFD7B6FF))])
+                            : Text('EGP ${p['price_egp']}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF3A2400))),
+                      ),
                     ]),
                   ),
                 ),
             ],
           ),
+          if (tab == 1) ...[
+          Container(
+            margin: const EdgeInsets.only(top: 16),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFB07BFF))),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('تخصيص عدد العملات', style: TextStyle(color: Color(0xFFD7B6FF), fontWeight: FontWeight.bold, fontSize: 16)),
+              const SizedBox(height: 8),
+              TextField(controller: ex, keyboardType: TextInputType.number, onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: 'كمية الألماس', helperText: 'أقل حاجة 100، ومن مضاعفات 100', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)))),
+              const SizedBox(height: 8),
+              Text('هتاخد ${_f((int.tryParse(ex.text.trim()) ?? 0) ~/ 2)} عملة (كل 2 ألماس = 1 عملة)', style: const TextStyle(color: gold)),
+              const SizedBox(height: 8),
+              SizedBox(width: double.infinity, child: FilledButton(onPressed: busy ? null : _exchange, style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB07BFF), foregroundColor: Colors.black), child: const Text('بدّل', style: TextStyle(fontWeight: FontWeight.bold)))),
+              const SizedBox(height: 6),
+              const Text('مثال: 1000 ألماسة = 500 عملة. بتكسب ألماس لما حد يبعتلك هدية.', style: TextStyle(color: Colors.white54, fontSize: 12)),
+            ]),
+          ),
+          ],
         ] else
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(14)),
             child: Text('اشتراك VIP شهر كامل: \$20 (حوالي ${_f(vipEgp)} جنيه)', style: const TextStyle(fontSize: 16)),
           ),
+        if (tab == 0 || widget.vip) ...[
         const SizedBox(height: 16),
         TextField(
           controller: note,
@@ -151,9 +257,10 @@ class _RechargeScreenState extends State<RechargeScreen> {
           child: FilledButton(
             style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28))),
             onPressed: busy ? null : _submit,
-            child: Text(busy ? '...' : 'اطلب الشحن ($amount جنيه)', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            child: Text(busy ? '...' : tab == 1 && !widget.vip ? 'اطلب شحن ألماس ($amount جنيه)' : 'اطلب الشحن ($amount جنيه)', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           ),
         ),
+        ],
         if (mine.isNotEmpty) ...[
           const SizedBox(height: 22),
           const Text('طلباتي', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
@@ -161,7 +268,7 @@ class _RechargeScreenState extends State<RechargeScreen> {
             ListTile(
               dense: true,
               leading: Icon(r['status'] == 'approved' ? Icons.check_circle : r['status'] == 'rejected' ? Icons.cancel : Icons.hourglass_top, color: r['status'] == 'approved' ? Colors.greenAccent : r['status'] == 'rejected' ? Colors.redAccent : gold),
-              title: Text(r['kind'] == 'vip' ? 'اشتراك VIP' : '${_f(r['coins'])} كوينز'),
+              title: Text(r['kind'] == 'vip' ? 'اشتراك VIP' : r['kind'] == 'diamonds' ? '${_f(r['coins'])} ألماس' : '${_f(r['coins'])} كوينز'),
               subtitle: Text('${r['amount_egp']} جنيه • ${r['status'] == 'approved' ? 'تمت الموافقة' : r['status'] == 'rejected' ? 'مرفوض' : 'تحت المراجعة'}'),
             ),
         ],
@@ -620,7 +727,7 @@ class _PaymentsAdminScreenState extends State<PaymentsAdminScreen> {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text('${r['profiles']?['display_name']} (ID ${r['profiles']?['public_id']})  •  ${r['kind'] == 'vip' ? 'VIP' : '${_f(r['coins'])} كوين'}  •  ${r['amount_egp']} جنيه', style: const TextStyle(color: gold, fontWeight: FontWeight.bold)),
+            Text('${r['profiles']?['display_name']} (ID ${r['profiles']?['public_id']})  •  ${r['kind'] == 'vip' ? 'VIP' : '${_f(r['coins'])} ${r['kind'] == 'diamonds' ? 'ألماس' : 'كوين'}'}  •  ${r['amount_egp']} جنيه', style: const TextStyle(color: gold, fontWeight: FontWeight.bold)),
             const SizedBox(height: 10),
             if (url != null) ConstrainedBox(constraints: const BoxConstraints(maxHeight: 380), child: Image.network(url)) else Text((r['note'] ?? '').toString().isEmpty ? 'طلب شحن بدون إيصال، كلّم المستخدم من خدمة العملاء' : 'رسالته: ${r['note']}'),
             const SizedBox(height: 10),
@@ -645,7 +752,7 @@ class _PaymentsAdminScreenState extends State<PaymentsAdminScreen> {
         for (final r in rows)
           ListTile(
             leading: Icon(r['status'] == 'approved' ? Icons.check_circle : r['status'] == 'rejected' ? Icons.cancel : Icons.hourglass_top, color: r['status'] == 'approved' ? Colors.greenAccent : r['status'] == 'rejected' ? Colors.redAccent : gold),
-            title: Text('${r['profiles']?['display_name']} • ${r['kind'] == 'vip' ? 'VIP' : '${_f(r['coins'])} كوين'}'),
+            title: Text('${r['profiles']?['display_name']} • ${r['kind'] == 'vip' ? 'VIP' : '${_f(r['coins'])} ${r['kind'] == 'diamonds' ? 'ألماس' : 'كوين'}'}'),
             subtitle: Text('${r['amount_egp']} جنيه • ${r['method']} • ${r['status']}'),
             onTap: () => _open(r),
           ),

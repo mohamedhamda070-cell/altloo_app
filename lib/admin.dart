@@ -81,6 +81,31 @@ class _UsersAdminScreenState extends State<UsersAdminScreen> {
     );
   }
 
+  void _agentPhone(Map u) {
+    final c = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: Text('رقم واتساب ${u['display_name']}'),
+          content: TextField(controller: c, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr, decoration: const InputDecoration(hintText: '+20...')),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+            FilledButton(
+              onPressed: () async {
+                Navigator.pop(ctx);
+                if (demo) return;
+                await _rpc('admin_set_agent_phone', {'p_public_id': u['public_id'], 'p_phone': c.text.trim()});
+              },
+              child: const Text('حفظ'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _banChoice(Map u) {
     showModalBottomSheet(
       context: context,
@@ -215,6 +240,14 @@ class _UsersAdminScreenState extends State<UsersAdminScreen> {
               onTap: () {
                 Navigator.pop(ctx);
                 _badgeChoice(u);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.phone, color: gold),
+              title: const Text('رقم وكيل الشحن'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _agentPhone(u);
               },
             ),
             if (!owner)
