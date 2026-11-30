@@ -1,0 +1,42 @@
+name: process-gift
+on:
+  repository_dispatch:
+    types: [process-gift]
+permissions:
+  contents: write
+jobs:
+  gift:
+    runs-on: ubuntu-latest
+    env:
+      GID: ${{ github.event.client_payload.gid }}
+      RAW: ${{ github.event.client_payload.raw }}
+      CB: ${{ github.event.client_payload.cb }}
+      SBURL: https://xqnkufiguoksdvlrfjqr.supabase.co
+      SBKEY: sb_publishable_QX_rqKTHoSZNtPXOB8GIjg_IdYG3EZH
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Key the green screen
+        run: |
+          set -e
+          which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          curl -sfL "$RAW" -o raw.mp4
+          # key color = the top-left corner of the first frame (the green screen)
+          HEX=$(ffmpeg -v error -i raw.mp4 -frames:v 1 -vf "crop=8:8:0:0,scale=1:1,format=rgb24" -f rawvideo - | xxd -p | head -c 6)
+          case "$HEX" in ??????) ;; *) HEX=00ff00;; esac
+          echo "key=$HEX"
+          ffmpeg -v error -y -t 10 -i raw.mp4 -an -vf "fps=12,scale=288:-2,colorkey=0x$HEX:0.30:0.12,despill=type=green,format=rgba" -c:v libwebp -lossless 0 -quality 60 -loop 1 "$GID.webp"
+          HAS_AUDIO=$(ffprobe -v error -select_streams a -show_entries stream=index -of csv=p=0 raw.mp4 | head -1)
+          if [ -n "$HAS_AUDIO" ]; then ffmpeg -v error -y -t 10 -i raw.mp4 -vn -c:a libmp3lame -b:a 96k "$GID.mp3"; fi
+          ls -la
+          gh release view gifts >/dev/null 2>&1 || gh release create gifts --title gifts --notes "custom gift media"
+          FILES="$GID.webp"; [ -f "$GID.mp3" ] && FILES="$FILES $GID.mp3"
+          gh release upload gifts $FILES --clobber
+          BASE="https://github.com/${{ github.repository }}/releases/download/gifts"
+          WEBP="$BASE/$GID.webp"; AUDIO=""; [ -f "$GID.mp3" ] && AUDIO="$BASE/$GID.mp3"
+          jq -n --arg g "$GID" --arg c "$CB" --arg w "$WEBP" --arg a "$AUDIO" '{p_gid:$g,p_cb:$c,p_webp:$w,p_audio:$a,p_ok:true,p_err:""}' > ready.json
+          curl -sf -X POST "$SBURL/rest/v1/rpc/custom_gift_ready" -H "apikey: $SBKEY" -H "Authorization: Bearer $SBKEY" -H "Content-Type: application/json" -d @ready.json
+      - name: Report failure
+        if: failure()
+        run: |
+          jq -n --arg g "$GID" --arg c "$CB" '{p_gid:$g,p_cb:$c,p_webp:"",p_audio:"",p_ok:false,p_err:"processing failed"}' > fail.json
+          curl -s -X POST "$SBURL/rest/v1/rpc/custom_gift_ready" -H "apikey: $SBKEY" -H "Authorization: Bearer $SBKEY" -H "Content-Type: application/json" -d @fail.json

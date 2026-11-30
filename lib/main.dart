@@ -7,6 +7,7 @@ import 'dart:ui' show PlatformDispatcher;
 import 'admin.dart';
 import 'dlog.dart';
 import 'games.dart';
+import 'customgift.dart';
 import 'dm.dart';
 import 'social.dart';
 import 'store.dart';
@@ -24,7 +25,7 @@ const card = Color(0xFF24170B);
 const gold = Color(0xFFE8B84A);
 const redBanner = Color(0xFF8A2222);
 const livekitUrl = 'wss://altloo-carlax43.livekit.cloud';
-const buildTag = 'b15';
+const buildTag = 'b16';
 const buildNum = int.fromEnvironment('BUILD_NUM', defaultValue: 0);
 const demo = bool.fromEnvironment('DEMO');
 const demoSignedIn = bool.fromEnvironment('DEMO_IN');
@@ -549,6 +550,14 @@ class _HomeScreenState extends State<HomeScreen> {
             title: const Text('طلبات الشحن والاشتراك'),
             trailing: const Icon(Icons.chevron_left),
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PaymentsAdminScreen())),
+          ),
+          const SizedBox(height: 8),
+          ListTile(
+            tileColor: card,
+            leading: const Icon(Icons.movie_filter, color: gold),
+            title: const Text('هدايا مخصصة'),
+            trailing: const Icon(Icons.chevron_left),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomGiftsScreen())),
           ),
           const SizedBox(height: 8),
           ListTile(

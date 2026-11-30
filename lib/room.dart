@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'customgift.dart';
 import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -57,6 +58,7 @@ class _RoomScreenState extends State<RoomScreen> {
   final Map<String, int> _charm = {}; // public_id -> gift coins received
   final List<Map> _flyers = [];
   final List<Map> _entries = [];
+  final List<Map> _custom = [];
   Map? _banner;
   int _fxKey = 0;
 
@@ -258,6 +260,13 @@ class _RoomScreenState extends State<RoomScreen> {
 
   void _fx(Map e) {
     final p = Map.from(e['payload'] ?? {});
+    if (p['icon'] == 'custom' && p['gift_id'] != null) {
+      final ck = _fxKey++;
+      setState(() => _custom.add({'k': ck, 'g': '${p['gift_id']}'}));
+      Timer(const Duration(milliseconds: 11500), () {
+        if (mounted) setState(() => _custom.removeWhere((f) => f['k'] == ck));
+      });
+    }
     final key = _fxKey++;
     final big = ((p['total'] ?? 0) as num) >= 5000 || ((p['payout'] ?? 0) as num) > 0;
     setState(() {
@@ -764,6 +773,7 @@ class _RoomScreenState extends State<RoomScreen> {
               ),
             ),
           for (final f in _entries) (Map.from((f['e'] as Map)['payload'] ?? {}))['fx'] != null ? FxEntrance(key: ValueKey('e${f['k']}'), e: f['e'] as Map) : _Entrance(key: ValueKey('e${f['k']}'), e: f['e'] as Map),
+          for (final f in _custom) CustomGiftFx(key: ValueKey('c${f['k']}'), giftId: f['g'] as String),
           for (final f in _flyers) _GiftFlyer(key: ValueKey(f['k']), e: f['e'] as Map),
           if (_banner != null) _GoldBanner(key: ValueKey('b${_banner!['k']}'), e: _banner!['e'] as Map),
         ]),

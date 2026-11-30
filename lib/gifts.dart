@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'main.dart' show demo, gold, card;
 
 const _emoji = {
+  'custom': '🎬',
   'balloon': '🎈', 'rose': '🌹', 'mint_tea': '🍵', 'bouquet': '💐', 'drum': '🥁',
   'oud': '🎶', 'trophy': '🏆', 'lamp': '🏮', 'star': '🌟', 'mabkhara': '🪔',
   'crown': '👑', 'peacock': '🦚', 'clover': '🍀', 'dice': '🎲', 'ring': '💍',
@@ -25,6 +26,7 @@ const _cats = {
   'duo': 'ثنائية',
   'premium': 'فخمة',
   'flags': 'أعلام',
+  'custom': 'هدية مخصصة',
 };
 
 class Gift {
