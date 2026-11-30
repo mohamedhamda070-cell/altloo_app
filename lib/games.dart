@@ -3,8 +3,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'main.dart' show gold, card, bg;
+import 'main.dart' show gold, card, bg, demo;
 
 /// Skill-only games. No coins, no betting, no random payouts.
 class GamesScreen extends StatelessWidget {
@@ -213,6 +214,7 @@ class _RunnerGameState extends State<RunnerGame> with SingleTickerProviderStateM
   void _end() {
     over = true;
     if (score > best) best = score;
+    gameReward(context, 'runner', score >= 200);
     setState(() {});
   }
 
@@ -434,6 +436,7 @@ class _QuizGameState extends State<QuizGame> {
     if (idx >= qs.length - 1) {
       _t?.cancel();
       setState(() => done = true);
+      gameReward(context, 'quiz', correct * 2 >= qs.length);
       return;
     }
     idx++;
@@ -570,6 +573,7 @@ class _RaceGameState extends State<RaceGame> with SingleTickerProviderStateMixin
         } else {
           over = true;
           if (score > best) best = score;
+          gameReward(context, 'race', score >= 200);
         }
       }
     }
@@ -657,4 +661,17 @@ class _RacePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter old) => true;
+}
+
+
+/// Daily-capped reward for finishing a skill game well. Server enforces the cap (50 coins per game per day).
+Future<void> gameReward(BuildContext context, String game, bool won) async {
+  if (demo || !won) return;
+  try {
+    final r = await Supabase.instance.client.rpc('game_reward', params: {'p_game': game, 'p_won': true});
+    final n = ((r as Map)['reward'] ?? 0) as num;
+    if (n > 0 && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Directionality(textDirection: TextDirection.rtl, child: Text('مبروك! كسبت ${n.toInt()} كوينز 🪙'))));
+    }
+  } catch (_) {}
 }

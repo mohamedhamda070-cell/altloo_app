@@ -14,6 +14,7 @@ import 'store.dart';
 import 'package:image_picker/image_picker.dart';
 import 'banners.dart';
 import 'members.dart';
+import 'marquee.dart';
 import 'room.dart';
 import 'update.dart';
 import 'wallet.dart';
@@ -25,7 +26,7 @@ const card = Color(0xFF24170B);
 const gold = Color(0xFFE8B84A);
 const redBanner = Color(0xFF8A2222);
 const livekitUrl = 'wss://altloo-carlax43.livekit.cloud';
-const buildTag = 'b16';
+const buildTag = 'b17';
 const buildNum = int.fromEnvironment('BUILD_NUM', defaultValue: 0);
 const demo = bool.fromEnvironment('DEMO');
 const demoSignedIn = bool.fromEnvironment('DEMO_IN');
@@ -116,6 +117,7 @@ class AltlooApp extends StatelessWidget {
         ),
         CustomPaint(painter: _PatternPainter()),
         child ?? const SizedBox(),
+        const MarqueeBar(),
       ]),
       home: const Gate(),
     );

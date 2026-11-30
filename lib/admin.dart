@@ -45,6 +45,34 @@ class _UsersAdminScreenState extends State<UsersAdminScreen> {
     }
   }
 
+  void _banChoice(Map u) {
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Padding(padding: EdgeInsets.all(14), child: Text('مدة الحظر من التطبيق كله', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
+            for (final o in const [['يوم واحد', 24], ['أسبوع', 168], ['شهر', 720], ['دائم', 0]])
+              ListTile(
+                leading: const Icon(Icons.block, color: gold),
+                title: Text('${o[0]}'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  if (demo) return;
+                  if (o[1] == 0) {
+                    _rpc('admin_update_profile', {'p_public_id': u['public_id'], 'p_banned': true});
+                  } else {
+                    _rpc('ban_user_for', {'p_public_id': u['public_id'], 'p_hours': o[1]});
+                  }
+                },
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
+
   Future<void> _rpc(String fn, Map<String, dynamic> p) async {
     try {
       await Supabase.instance.client.rpc(fn, params: p);
@@ -151,7 +179,11 @@ class _UsersAdminScreenState extends State<UsersAdminScreen> {
                 title: Text(u['banned'] == true ? 'فك الحظر' : 'حظر'),
                 onTap: () {
                   Navigator.pop(ctx);
-                  if (!demo) _rpc('admin_update_profile', {'p_public_id': u['public_id'], 'p_banned': u['banned'] != true});
+                  if (u['banned'] == true) {
+                    if (!demo) _rpc('admin_update_profile', {'p_public_id': u['public_id'], 'p_banned': false});
+                  } else {
+                    _banChoice(u);
+                  }
                 },
               ),
             if (!owner)

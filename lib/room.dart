@@ -893,7 +893,13 @@ class _GoldBanner extends StatelessWidget {
                     Text('${p['gift_name']} ×${p['qty']}${payout > 0 ? '   كسب ${fmtCoins(payout)} 🍀' : ''}', style: const TextStyle(color: Color(0xFF3A2200), fontSize: 13)),
                   ]),
                 ),
-                if (mult > 1)
+                if (mult >= 10 && payout > 0)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFFFF0B0), width: 2)),
+                    child: Text('🔥 ${mult}x', style: const TextStyle(color: Color(0xFFFFD36B), fontSize: 26, fontWeight: FontWeight.w900)),
+                  )
+                else if (mult > 1 && payout > 0)
                   Text('${mult}x', style: const TextStyle(color: Colors.black, fontSize: 30, fontWeight: FontWeight.w900)),
               ]),
             ),
