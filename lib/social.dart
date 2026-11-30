@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'dm.dart';
 import 'room.dart' show RoomScreen;
 import 'gifts.dart' show giftEmoji;
+import 'badges.dart';
 import 'main.dart' show demo, gold, card, bg, buildTag;
 import 'room.dart' show rankName, rankColor;
 import 'vipframe.dart';
@@ -33,6 +34,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void initState() {
     super.initState();
+    Badges.load().then((_) { if (mounted) setState(() {}); });
     _load();
   }
 
@@ -111,7 +113,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   ]),
                   const SizedBox(height: 56),
-                  Center(child: Text('${p!['name']}', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold))),
+                  Center(child: Row(mainAxisSize: MainAxisSize.min, children: [Text('${p!['name']}', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)), RoleBadge(widget.publicId, size: 12)])),
                   const SizedBox(height: 6),
                   Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                     Container(
@@ -379,7 +381,7 @@ class SettingsScreen extends StatelessWidget {
           child: Column(children: [
             _row('اللغة', v: 'العربية'),
             _row('المستخدمون المحظورون', onTap: () => _info(context, 'المحظورون', 'الحظر بيتعمل من إدارة التطبيق. لو عايز تبلّغ عن حد، كلم خدمة العملاء.')),
-            _row('خدمة العملاء', onTap: () => launchUrl(Uri.parse('https://wa.me/201158673713'), mode: LaunchMode.externalApplication)),
+            _row('خدمة العملاء', onTap: () => _info(context, 'خدمة العملاء', 'لو محتاج مساعدة، ابعت طلب من شاشة الشحن أو كلم الإدارة جوه التطبيق وهنتواصل معاك.')),
             _row('حذف حسابي', color: Colors.redAccent, onTap: () => _info(context, 'حذف الحساب', 'ابعت طلب الحذف لخدمة العملاء وهنحذف حسابك وبياناتك.')),
             _row('تسجيل الخروج', onTap: demo ? null : () async {
               await Supabase.instance.client.auth.signOut();

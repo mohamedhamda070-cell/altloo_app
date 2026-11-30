@@ -25,7 +25,7 @@ class RechargeScreen extends StatefulWidget {
 class _RechargeScreenState extends State<RechargeScreen> {
   List<Map> packs = [];
   List<Map> mine = [];
-  String number = '01158673713';
+  final note = TextEditingController();
   int vipEgp = 1000;
   int coins = 0;
   String? pack;
@@ -56,7 +56,6 @@ class _RechargeScreenState extends State<RechargeScreen> {
       final w = await _c.from('wallets').select().eq('user_id', _c.auth.currentUser!.id).single();
       final m = await _c.from('payment_requests').select().eq('user_id', _c.auth.currentUser!.id).order('created_at', ascending: false).limit(8);
       setState(() {
-        number = '${t['number']}';
         vipEgp = (t['vip_egp'] as num).toInt();
         packs = [for (final x in pk) Map.from(x)];
         if (packs.isNotEmpty) pack = packs[packs.length > 2 ? 2 : 0]['id'];
@@ -76,45 +75,20 @@ class _RechargeScreenState extends State<RechargeScreen> {
       setState(() => msg = 'اتبعت للمراجعة ✅');
       return;
     }
-    final img = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1600, imageQuality: 80);
-    if (img == null) return;
     setState(() {
       busy = true;
       msg = '';
     });
     try {
-      final Uint8List bytes = await img.readAsBytes();
-      final path = '${_c.auth.currentUser!.id}/${DateTime.now().millisecondsSinceEpoch}.jpg';
-      await _c.storage.from('receipts').uploadBinary(path, bytes, fileOptions: const FileOptions(contentType: 'image/jpeg'));
-      await _c.rpc('request_payment', params: {'p_kind': widget.vip ? 'vip' : 'coins', 'p_pack': widget.vip ? null : pack, 'p_method': method, 'p_receipt': path});
-      msg = 'الطلب اتبعت. الأدمن هيراجع الإيصال ويضيف لك.';
+      await _c.rpc('request_recharge', params: {'p_kind': widget.vip ? 'vip' : 'coins', 'p_pack': widget.vip ? null : pack, 'p_note': note.text.trim()});
+      msg = 'طلبك اتبعت ✅ هنتواصل معاك من خدمة العملاء قريب.';
+      note.clear();
       await _load();
     } catch (e) {
       msg = e.toString().contains('too many') ? 'عندك طلبات كتير تحت المراجعة' : 'حصل خطأ في الإرسال. جرب تاني.';
     }
     if (mounted) setState(() => busy = false);
   }
-
-  Widget _method(String id, IconData icon, String title, String sub) => Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(14), border: Border.all(color: method == id ? gold : Colors.white12)),
-        child: ExpansionTile(
-          key: PageStorageKey(id),
-          initiallyExpanded: method == id,
-          onExpansionChanged: (v) {
-            if (v) setState(() => method = id);
-          },
-          leading: Icon(icon, color: gold),
-          title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-          subtitle: Text(sub, style: const TextStyle(color: Colors.white54, fontSize: 12)),
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-              child: Text('حوّل المبلغ على الرقم: $number\nوبعدين اضغط الزر تحت وارفع صورة الإيصال.', style: const TextStyle(height: 1.6)),
-            ),
-          ],
-        ),
-      );
 
   @override
   Widget build(BuildContext context) {
@@ -163,11 +137,13 @@ class _RechargeScreenState extends State<RechargeScreen> {
             child: Text('اشتراك VIP شهر كامل: \$20 (حوالي ${_f(vipEgp)} جنيه)', style: const TextStyle(fontSize: 16)),
           ),
         const SizedBox(height: 16),
-        const Text('طريقة الدفع', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 8),
-        _method('agent', Icons.support_agent, 'عن طريق وكيل', 'تحويل فوري'),
-        _method('wallet', Icons.phone_android, 'Vodafone / Etisalat / Orange / We', 'محفظة موبايل'),
-        _method('bank', Icons.account_balance, 'تحويل بنكي', 'InstaPay أو بنك'),
+        TextField(
+          controller: note,
+          maxLength: 300,
+          maxLines: 2,
+          decoration: InputDecoration(labelText: 'رسالة (اختياري)', hintText: 'مثلا: عايز أدفع فودافون كاش', border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
+        ),
+        const Text('بعد ما تبعت الطلب، فريق خدمة العملاء هيكلمك ويكمل معاك الدفع.', style: TextStyle(color: Colors.white60, fontSize: 12)),
         const SizedBox(height: 8),
         if (msg.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(msg, textAlign: TextAlign.center, style: const TextStyle(color: gold))),
         SizedBox(
@@ -175,7 +151,7 @@ class _RechargeScreenState extends State<RechargeScreen> {
           child: FilledButton(
             style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28))),
             onPressed: busy ? null : _submit,
-            child: Text(busy ? '...' : 'ارفع الإيصال وابعت الطلب ($amount جنيه)', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            child: Text(busy ? '...' : 'اطلب الشحن ($amount جنيه)', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           ),
         ),
         if (mine.isNotEmpty) ...[
@@ -631,7 +607,7 @@ class _PaymentsAdminScreenState extends State<PaymentsAdminScreen> {
     String? url;
     if (!demo) {
       try {
-        url = await _c.storage.from('receipts').createSignedUrl(r['receipt_path'], 300);
+        if (r['receipt_path'] != 'none') url = await _c.storage.from('receipts').createSignedUrl(r['receipt_path'], 300);
       } catch (_) {}
     }
     if (!mounted) return;
@@ -646,7 +622,7 @@ class _PaymentsAdminScreenState extends State<PaymentsAdminScreen> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text('${r['profiles']?['display_name']} (ID ${r['profiles']?['public_id']})  •  ${r['kind'] == 'vip' ? 'VIP' : '${_f(r['coins'])} كوين'}  •  ${r['amount_egp']} جنيه', style: const TextStyle(color: gold, fontWeight: FontWeight.bold)),
             const SizedBox(height: 10),
-            if (url != null) ConstrainedBox(constraints: const BoxConstraints(maxHeight: 380), child: Image.network(url)) else const Text('الإيصال مش متاح'),
+            if (url != null) ConstrainedBox(constraints: const BoxConstraints(maxHeight: 380), child: Image.network(url)) else Text((r['note'] ?? '').toString().isEmpty ? 'طلب شحن بدون إيصال، كلّم المستخدم من خدمة العملاء' : 'رسالته: ${r['note']}'),
             const SizedBox(height: 10),
             if (pending)
               Row(children: [

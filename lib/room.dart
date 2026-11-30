@@ -13,6 +13,7 @@ import 'social.dart';
 import 'store.dart';
 import 'music.dart';
 import 'gifts.dart';
+import 'badges.dart';
 import 'main.dart' show demo, demoGifts, gold, livekitUrl, buildTag;
 import 'vipframe.dart';
 
@@ -65,6 +66,7 @@ class _RoomScreenState extends State<RoomScreen> {
   @override
   void initState() {
     super.initState();
+    Badges.load().then((_) { if (mounted) setState(() {}); });
     if (demo) {
       _loadDemo();
       if (demoGifts) WidgetsBinding.instance.addPostFrameCallback((_) => _gifts());
@@ -603,7 +605,7 @@ class _RoomScreenState extends State<RoomScreen> {
       final me = '${_prof[_myId]?['display_name'] ?? ''}';
       final mention = me.isNotEmpty && '${e['text']}'.contains('@$me');
       final bub = bubbleColors('${p['bubble'] ?? ''}');
-      t = Text.rich(TextSpan(children: [TextSpan(text: '$n: ', style: const TextStyle(color: gold, fontWeight: FontWeight.bold)), TextSpan(text: '${e['text']}', style: mention ? const TextStyle(color: Color(0xFFFFE08A), fontWeight: FontWeight.bold) : null)]));
+      t = Text.rich(TextSpan(children: [WidgetSpan(alignment: PlaceholderAlignment.middle, child: RoleBadge(e['user_id'])), TextSpan(text: '$n: ', style: const TextStyle(color: gold, fontWeight: FontWeight.bold)), TextSpan(text: '${e['text']}', style: mention ? const TextStyle(color: Color(0xFFFFE08A), fontWeight: FontWeight.bold) : null)]));
     } else if (k == 'join') {
       final lv = ((p['vip'] ?? 0) as num).toInt();
       t = Text.rich(TextSpan(children: [
@@ -790,6 +792,7 @@ class _RoomScreenState extends State<RoomScreen> {
       child: Column(children: [
         VipAvatar(name: s.name, url: pr['avatar_url'] as String?, level: lv, size: 70, speaking: s.speaking),
         Text(s.isMe ? '${s.name} (أنت)' : s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
+        RoleBadge(s.id, size: 9),
         Container(
           margin: const EdgeInsets.only(top: 2),
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),

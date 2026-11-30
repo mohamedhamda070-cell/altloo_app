@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'badges.dart';
 import 'main.dart' show demo, gold;
 
 String _f(num n) => n.toInt().toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ',');
@@ -43,6 +44,41 @@ class _UsersAdminScreenState extends State<UsersAdminScreen> {
     } catch (_) {
       setState(() => msg = 'مقدرناش نحمل المستخدمين');
     }
+  }
+
+  void _badgeChoice(Map u) {
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Padding(padding: const EdgeInsets.all(14), child: Text('شارة ${u['display_name']}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
+            for (final k in Badges.labels.keys)
+              ListTile(
+                leading: const Icon(Icons.military_tech, color: gold),
+                title: Row(children: [Text(Badges.labels[k]!), RoleBadge(null, size: 1)]),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  if (demo) return;
+                  await _rpc('admin_set_badge', {'p_public_id': u['public_id'], 'p_badge': k});
+                  Badges.load(force: true);
+                },
+              ),
+            ListTile(
+              leading: const Icon(Icons.close, color: Colors.redAccent),
+              title: const Text('شيل الشارة'),
+              onTap: () async {
+                Navigator.pop(ctx);
+                if (demo) return;
+                await _rpc('admin_set_badge', {'p_public_id': u['public_id'], 'p_badge': null});
+                Badges.load(force: true);
+              },
+            ),
+          ]),
+        ),
+      ),
+    );
   }
 
   void _banChoice(Map u) {
@@ -173,6 +209,14 @@ class _UsersAdminScreenState extends State<UsersAdminScreen> {
                   _newId(u);
                 },
               ),
+            ListTile(
+              leading: const Icon(Icons.military_tech, color: gold),
+              title: const Text('شارة (الدور)'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _badgeChoice(u);
+              },
+            ),
             if (!owner)
               ListTile(
                 leading: Icon(u['banned'] == true ? Icons.lock_open : Icons.block, color: gold),
@@ -323,7 +367,7 @@ class AboutScreen extends StatelessWidget {
         SizedBox(height: 18),
         Text('تطبيق غرف صوتية عربي: تكلم مع أصحابك، ابعت هدايا، وخصص مدخلك من المتجر.', style: TextStyle(fontSize: 16, height: 1.6)),
         SizedBox(height: 14),
-        Text('الدعم والشحن: 01158673713', style: TextStyle(color: gold, fontSize: 16)),
+        Text('الدعم: من خدمة العملاء داخل التطبيق', style: TextStyle(color: gold, fontSize: 16)),
         SizedBox(height: 14),
         Text('الألعاب في التطبيق ألعاب مهارة فقط ومجانية.', style: TextStyle(color: Colors.white70)),
       ]),
