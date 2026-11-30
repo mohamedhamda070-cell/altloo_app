@@ -21,6 +21,8 @@ Future<int?> latestBuild() async {
   }
 }
 
+bool _asked = false;
+
 class UpdateBell extends StatefulWidget {
   const UpdateBell({super.key});
   @override
@@ -33,7 +35,29 @@ class _UpdateBellState extends State<UpdateBell> {
   void initState() {
     super.initState();
     latestBuild().then((v) {
-      if (mounted && v != null && v > buildNum) setState(() => has = true);
+      if (mounted && v != null && v > buildNum) {
+        setState(() => has = true);
+        if (!_asked) {
+          _asked = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            showDialog(
+              context: context,
+              builder: (ctx) => Directionality(
+                textDirection: TextDirection.rtl,
+                child: AlertDialog(
+                  title: const Text('فيه تحديث جديد 🎉'),
+                  content: const Text('نزّل النسخة الجديدة وثبّتها فوق القديمة، بياناتك وحسابك بيفضلوا زي ما هما.'),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('بعدين')),
+                    FilledButton(onPressed: () { Navigator.pop(ctx); launchUrl(Uri.parse(apkUrl), mode: LaunchMode.externalApplication); }, child: const Text('حدّث دلوقتي')),
+                  ],
+                ),
+              ),
+            );
+          });
+        }
+      }
     });
   }
 

@@ -6,7 +6,7 @@ import 'main.dart' show demo;
 class Badges {
   static final Map<String, String> _m = {};
   static DateTime _at = DateTime.fromMillisecondsSinceEpoch(0);
-  static const labels = {'admin': 'أدمن', 'super': 'سوبر أدمن', 'room_owner': 'مالك الغرفة', 'management': 'الإدارة', 'legend': 'أسطورة الشحن', 'agent': 'وكيل شحن'};
+  static const labels = {'admin': 'أدمن', 'super': 'سوبر أدمن', 'room_owner': 'مالك الغرفة', 'management': 'الإدارة', 'legend': 'أسطورة الشحن', 'agent': 'وكيل شحن', 'host_agent': 'وكيل مضيفين', 'host': 'مضيف'};
   static const colors = {
     'admin': [Color(0xFF1E6FD9), Color(0xFF6FB4FF)],
     'super': [Color(0xFF8A1F0B), Color(0xFFFF8A3D)],
@@ -14,6 +14,8 @@ class Badges {
     'management': [Color(0xFF5A3606), Color(0xFFFFD36B)],
     'legend': [Color(0xFFB3122B), Color(0xFFFFD36B)],
     'agent': [Color(0xFF0B5A8A), Color(0xFFFFD36B)],
+    'host_agent': [Color(0xFF5B2BB5), Color(0xFFFFD36B)],
+    'host': [Color(0xFF8A3FD0), Color(0xFFFFB3E6)],
   };
 
   static Future<void> load({bool force = false}) async {
@@ -46,7 +48,7 @@ class RoleBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final b = Badges.of(id);
-    if (b == null || !Badges.labels.containsKey(b) || (skipLegend && (b == 'legend' || b == 'agent'))) return const SizedBox.shrink();
+    if (b == null || !Badges.labels.containsKey(b) || (skipLegend && const ['legend', 'agent', 'host_agent', 'host'].contains(b))) return const SizedBox.shrink();
     final c = Badges.colors[b]!;
     return Container(
       margin: const EdgeInsetsDirectional.only(start: 4),
@@ -56,7 +58,7 @@ class RoleBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(size),
         border: Border.all(color: Colors.white70, width: .8),
       ),
-      child: Text(b == 'legend' ? '👑 ${Badges.labels[b]!}' : b == 'agent' ? '💰 ${Badges.labels[b]!}' : Badges.labels[b]!, style: TextStyle(color: (b == 'legend' || b == 'agent') ? Colors.white : Colors.black, fontSize: size, fontWeight: FontWeight.w900)),
+      child: Text(b == 'legend' ? '👑 ${Badges.labels[b]!}' : b == 'agent' ? '💰 ${Badges.labels[b]!}' : b == 'host_agent' ? '🎙 ${Badges.labels[b]!}' : b == 'host' ? '🎤 ${Badges.labels[b]!}' : Badges.labels[b]!, style: TextStyle(color: const ['legend', 'agent', 'host_agent', 'host'].contains(b) ? Colors.white : Colors.black, fontSize: size, fontWeight: FontWeight.w900)),
     );
   }
 }
@@ -68,7 +70,7 @@ class IdChip extends StatelessWidget {
   const IdChip(this.publicId, {super.key});
   @override
   Widget build(BuildContext context) {
-    final legend = const ['legend', 'agent'].contains(Badges.of(publicId));
+    final legend = const ['legend', 'agent', 'host_agent', 'host'].contains(Badges.of(publicId));
     return Row(mainAxisSize: MainAxisSize.min, children: [
       Container(
         padding: const EdgeInsetsDirectional.fromSTEB(4, 3, 12, 3),

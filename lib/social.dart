@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -58,6 +59,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       final r = await _c.rpc('profile_card', params: {'p_public': widget.publicId});
       final me = await _c.from('profiles').select('public_id').eq('id', _c.auth.currentUser!.id).single();
+      try {
+        final cv = await _c.from('profiles').select('cover_url').eq('public_id', widget.publicId).maybeSingle();
+        cover = cv?['cover_url'] as String?;
+      } catch (_) {}
       if (!mounted) return;
       setState(() {
         p = r == null ? null : Map.from(r);
@@ -66,6 +71,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
       });
     } catch (_) {
       if (mounted) setState(() => loading = false);
+    }
+  }
+
+  String? cover;
+
+  Future<void> _pickCover() async {
+    if (demo) return;
+    final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1600, imageQuality: 85);
+    if (x == null) return;
+    try {
+      final bytes = await x.readAsBytes();
+      if (bytes.length > 6 * 1024 * 1024) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('الصورة كبيرة (أكتر من 6 ميجا)')));
+        return;
+      }
+      final path = '${_c.auth.currentUser!.id}/cover_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      await _c.storage.from('avatars').uploadBinary(path, bytes, fileOptions: const FileOptions(contentType: 'image/jpeg'));
+      final url = _c.storage.from('avatars').getPublicUrl(path);
+      await _c.rpc('set_my_cover', params: {'p_url': url});
+      if (mounted) setState(() => cover = url);
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('مقدرناش نرفع الغلاف')));
     }
   }
 
@@ -102,8 +129,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   Stack(clipBehavior: Clip.none, children: [
                     Container(
                       height: 210,
-                      decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF7A5314), Color(0xFF2A1A0A), bg])),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF7A5314), Color(0xFF2A1A0A), bg]),
+                        image: (cover != null && cover!.isNotEmpty) ? DecorationImage(image: NetworkImage(cover!), fit: BoxFit.cover, colorFilter: ColorFilter.mode(Colors.black.withOpacity(.25), BlendMode.darken)) : null,
+                      ),
                     ),
+                    if (mine)
+                      Positioned(
+                        left: 10,
+                        top: 40,
+                        child: GestureDetector(
+                          onTap: _pickCover,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(16), border: Border.all(color: gold)),
+                            child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.photo_camera, color: gold, size: 16), SizedBox(width: 4), Text('غلاف', style: TextStyle(color: gold, fontSize: 12))]),
+                          ),
+                        ),
+                      ),
                     SafeArea(child: IconButton(icon: const Icon(Icons.arrow_forward, color: gold), onPressed: () => Navigator.pop(context))),
                     Positioned(
                       bottom: -40,
