@@ -654,7 +654,7 @@ class _HomeScreenState extends State<HomeScreen> {
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home, color: Colors.black), label: 'الغرف'),
           NavigationDestination(icon: Icon(Icons.storefront_outlined), selectedIcon: Icon(Icons.storefront, color: Colors.black), label: 'المتجر'),
           NavigationDestination(icon: Icon(Icons.sports_esports_outlined), selectedIcon: Icon(Icons.sports_esports, color: Colors.black), label: 'ألعاب'),
-          NavigationDestination(icon: Icon(Icons.chat_bubble_outline), selectedIcon: Icon(Icons.chat_bubble, color: Colors.black), label: 'الرسائل'),
+          NavigationDestination(icon: MsgTabIcon(), selectedIcon: MsgTabIcon(selected: true), label: 'الرسائل'),
           NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person, color: Colors.black), label: 'حسابي'),
         ],
       ),

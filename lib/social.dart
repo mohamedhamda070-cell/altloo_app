@@ -234,7 +234,7 @@ class _NotifBellState extends State<NotifBell> {
   void initState() {
     super.initState();
     _load();
-    t = Timer.periodic(const Duration(seconds: 30), (_) => _load());
+    t = Timer.periodic(const Duration(seconds: 10), (_) => _load());
   }
 
   @override
@@ -392,5 +392,61 @@ class SettingsScreen extends StatelessWidget {
         ),
       ]),
     ));
+  }
+}
+
+
+/// Chat icon for the Messages tab with a red count of unread direct messages.
+class MsgTabIcon extends StatefulWidget {
+  final bool selected;
+  const MsgTabIcon({super.key, this.selected = false});
+  @override
+  State<MsgTabIcon> createState() => _MsgTabIconState();
+}
+
+class _MsgTabIconState extends State<MsgTabIcon> {
+  int n = 0;
+  Timer? t;
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    t = Timer.periodic(const Duration(seconds: 10), (_) => _load());
+  }
+
+  @override
+  void dispose() {
+    t?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    if (demo) {
+      if (mounted) setState(() => n = 2);
+      return;
+    }
+    try {
+      final c = Supabase.instance.client;
+      final me = c.auth.currentUser?.id;
+      if (me == null) return;
+      final r = await c.from('dms').select('id').eq('to_id', me).eq('read', false).limit(99);
+      if (mounted) setState(() => n = r.length);
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(clipBehavior: Clip.none, children: [
+      Icon(widget.selected ? Icons.chat_bubble : Icons.chat_bubble_outline, color: widget.selected ? Colors.black : null),
+      if (n > 0 && !widget.selected)
+        Positioned(
+          top: -5, right: -7,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+            decoration: BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(10)),
+            child: Text(n > 99 ? '99+' : '$n', style: const TextStyle(fontSize: 10, color: Colors.white, fontWeight: FontWeight.bold)),
+          ),
+        ),
+    ]);
   }
 }
