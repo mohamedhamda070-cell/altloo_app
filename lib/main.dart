@@ -23,7 +23,7 @@ const card = Color(0xFF24170B);
 const gold = Color(0xFFE8B84A);
 const redBanner = Color(0xFF8A2222);
 const livekitUrl = 'wss://altloo-carlax43.livekit.cloud';
-const buildTag = 'b12';
+const buildTag = 'b13';
 const buildNum = int.fromEnvironment('BUILD_NUM', defaultValue: 0);
 const demo = bool.fromEnvironment('DEMO');
 const demoSignedIn = bool.fromEnvironment('DEMO_IN');
@@ -72,11 +72,49 @@ class AltlooApp extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: scheme,
-        scaffoldBackgroundColor: bg,
+        scaffoldBackgroundColor: Colors.transparent,
         appBarTheme: const AppBarTheme(
-            backgroundColor: bg, foregroundColor: gold),
+          backgroundColor: Colors.transparent,
+          foregroundColor: gold,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          centerTitle: true,
+          titleTextStyle: TextStyle(color: gold, fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: .3),
+        ),
         cardColor: card,
+        listTileTheme: ListTileThemeData(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: gold.withOpacity(.28))),
+          iconColor: gold,
+        ),
+        navigationBarTheme: NavigationBarThemeData(
+          backgroundColor: const Color(0xEE24170B),
+          indicatorColor: gold,
+          height: 66,
+          labelTextStyle: WidgetStateProperty.all(const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+        ),
+        dialogTheme: DialogThemeData(
+          backgroundColor: const Color(0xFF24170B),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: BorderSide(color: gold.withOpacity(.4))),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)), textStyle: const TextStyle(fontWeight: FontWeight.bold)),
+        ),
+        snackBarTheme: SnackBarThemeData(
+          backgroundColor: const Color(0xFF3A260C),
+          contentTextStyle: const TextStyle(color: Color(0xFFFFE08A)),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        ),
       ),
+      builder: (context, child) => Stack(fit: StackFit.expand, children: [
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF3A2410), Color(0xFF1C1109), Color(0xFF100A05)], stops: [0, .45, 1]),
+          ),
+        ),
+        CustomPaint(painter: _PatternPainter()),
+        child ?? const SizedBox(),
+      ]),
       home: const Gate(),
     );
   }
@@ -551,7 +589,7 @@ class _HomeScreenState extends State<HomeScreen> {
             )
           : null,
       bottomNavigationBar: NavigationBar(
-        backgroundColor: card,
+        backgroundColor: const Color(0xEE24170B),
         indicatorColor: gold,
         selectedIndex: tab,
         onDestinationSelected: (i) => setState(() => tab = i),
@@ -567,4 +605,31 @@ class _HomeScreenState extends State<HomeScreen> {
           : [_rooms(), const StoreScreen(), const MessagesTab(), _account()][tab],
     );
   }
+}
+
+
+/// Faint gold diamond lattice behind every screen.
+class _PatternPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = const Color(0xFFE8B84A).withOpacity(.05)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    const g = 46.0;
+    for (double x = 0; x < size.width + g; x += g) {
+      for (double y = 0; y < size.height + g; y += g) {
+        final path = Path()
+          ..moveTo(x, y - g / 2)
+          ..lineTo(x + g / 2, y)
+          ..lineTo(x, y + g / 2)
+          ..lineTo(x - g / 2, y)
+          ..close();
+        canvas.drawPath(path, p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter old) => false;
 }
