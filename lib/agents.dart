@@ -78,7 +78,7 @@ class _AgentsScreenState extends State<AgentsScreen> {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('${a['name']}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 4),
-                      IdChip((a['public_id'] as num).toInt()),
+                      IdChip((a['public_id'] as num).toInt(), vip: ((a['vip'] ?? 0) as num).toInt()),
                     ]),
                   ),
                 ]),

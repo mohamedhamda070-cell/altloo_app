@@ -159,7 +159,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   Center(child: Row(mainAxisSize: MainAxisSize.min, children: [Text('${p!['name']}', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)), RoleBadge(widget.publicId, size: 12, skipLegend: true)])),
                   const SizedBox(height: 6),
                   Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    IdChip((p!['public_id'] as num).toInt()),
+                    IdChip((p!['public_id'] as num).toInt(), vip: ((p!['vip'] ?? 0) as num).toInt()),
                     const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),

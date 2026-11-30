@@ -65,7 +65,7 @@ class RoleBadge extends StatelessWidget {
 
 
 /// Ornate "ID" chip: red shield with ID, the number in shifting colors, and the title tag next to it.
-/// Every ID animates; pretty IDs (short, repeated or sequential digits) also glow.
+/// Only pretty IDs (short, repeated or sequential digits) and VIP subscribers get the shifting colors.
 bool isPrettyId(int id) {
   final d = '$id';
   if (d.length <= 5) return true;
@@ -77,7 +77,8 @@ bool isPrettyId(int id) {
 
 class IdChip extends StatefulWidget {
   final int publicId;
-  const IdChip(this.publicId, {super.key});
+  final int vip;
+  const IdChip(this.publicId, {super.key, this.vip = 0});
   @override
   State<IdChip> createState() => _IdChipState();
 }
@@ -95,6 +96,7 @@ class _IdChipState extends State<IdChip> with SingleTickerProviderStateMixin {
     final publicId = widget.publicId;
     final legend = const ['legend', 'agent', 'host_agent', 'host'].contains(Badges.of(publicId));
     final pretty = isPrettyId(publicId);
+    final animate = pretty || widget.vip > 0;
     return Row(mainAxisSize: MainAxisSize.min, children: [
       Container(
         padding: const EdgeInsetsDirectional.fromSTEB(4, 3, 8, 3),
@@ -114,7 +116,7 @@ class _IdChipState extends State<IdChip> with SingleTickerProviderStateMixin {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
             decoration: BoxDecoration(color: Colors.black.withOpacity(.82), borderRadius: BorderRadius.circular(9)),
-            child: AnimatedBuilder(
+            child: !animate ? Text('$publicId', style: const TextStyle(color: Color(0xFFFFE08A), fontSize: 13, fontWeight: FontWeight.w900)) : AnimatedBuilder(
               animation: _c,
               builder: (_, __) {
                 final t = _c.value * 360;

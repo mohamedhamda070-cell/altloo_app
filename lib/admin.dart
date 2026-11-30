@@ -35,6 +35,8 @@ class _UsersAdminScreenState extends State<UsersAdminScreen> {
     }
     try {
       final c = Supabase.instance.client;
+      final me = await c.from('profiles').select('role').eq('id', c.auth.currentUser!.id).single();
+      iAmOwner = me['role'] == 'owner';
       final u = await c.from('profiles').select('id,public_id,display_name,role,banned').order('public_id');
       final w = await c.from('wallets').select('user_id,balance');
       setState(() {
@@ -145,6 +147,27 @@ class _UsersAdminScreenState extends State<UsersAdminScreen> {
     if (mounted) setState(() {});
   }
 
+  bool iAmOwner = false;
+
+  Future<void> _diamonds(Map u) async {
+    final ctl = TextEditingController();
+    final v = await showDialog<String>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text('ألماس ${u['display_name']}'),
+        content: TextField(
+          controller: ctl,
+          keyboardType: const TextInputType.numberWithOptions(signed: true),
+          decoration: const InputDecoration(hintText: 'مثال: 5000 أو -200'),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(context, ctl.text.trim()), child: const Text('تنفيذ'))],
+      ),
+    );
+    final n = int.tryParse(v ?? '');
+    if (n == null || n == 0 || demo) return;
+    await _rpc('admin_adjust_diamonds', {'p_public_id': u['public_id'], 'p_delta': n});
+  }
+
   Future<void> _coins(Map u) async {
     final ctl = TextEditingController();
     final v = await showDialog<String>(
@@ -242,6 +265,15 @@ class _UsersAdminScreenState extends State<UsersAdminScreen> {
                 _badgeChoice(u);
               },
             ),
+            if (iAmOwner)
+              ListTile(
+                leading: const Icon(Icons.diamond, color: gold),
+                title: const Text('إضافة ألماس (للمالك فقط)'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _diamonds(u);
+                },
+              ),
             ListTile(
               leading: const Icon(Icons.phone, color: gold),
               title: const Text('رقم وكيل الشحن'),
