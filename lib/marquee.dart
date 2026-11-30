@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'main.dart' show demo, gold;
 
+/// Set from the room tools sheet: hide prizes from other rooms.
+bool hidePrizes = false;
+
 /// Scrolling gold bar at the top of the whole app. Shown to everyone when
 /// someone sends a custom gift, a very large gift, or wins the top lucky tier.
 class MarqueeBar extends StatefulWidget {
@@ -55,6 +58,7 @@ class _MarqueeBarState extends State<MarqueeBar> with SingleTickerProviderStateM
   }
 
   void _push(Map e) {
+    if (hidePrizes) return;
     final id = (e['id'] as num?)?.toInt() ?? -1;
     if (_seen.contains(id)) return;
     _seen.add(id);

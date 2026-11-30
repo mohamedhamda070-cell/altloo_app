@@ -12,6 +12,7 @@ import 'dm.dart';
 import 'social.dart';
 import 'store.dart';
 import 'music.dart';
+import 'marquee.dart' show hidePrizes;
 import 'gifts.dart';
 import 'badges.dart';
 import 'main.dart' show demo, demoGifts, gold, livekitUrl, buildTag;
@@ -41,6 +42,18 @@ class _RoomScreenState extends State<RoomScreen> {
   final RoomMusic _music = RoomMusic();
   final List<Map> _emojis = [];
   bool _speakerOn = true;
+  bool _fxOff = false;
+  bool _roomLocked = false;
+  bool _lockedOut = false;
+  int _theme = 0;
+  static const _themes = [
+    [Color(0xFF0D1B3A), Color(0xFF3B2A5A), Color(0xFFB5603A), Color(0xFF2A150A)],
+    [Color(0xFF0B2A1F), Color(0xFF14664A), Color(0xFFB8963A), Color(0xFF1A1208)],
+    [Color(0xFF2A0B3A), Color(0xFF6A2BB5), Color(0xFFD06AA8), Color(0xFF1A0A20)],
+    [Color(0xFF3A0B14), Color(0xFF8A1F2B), Color(0xFFE08A3D), Color(0xFF1F0A0A)],
+    [Color(0xFF0A1A2A), Color(0xFF1F5A8A), Color(0xFF5ADBD0), Color(0xFF0A1218)],
+    [Color(0xFF111111), Color(0xFF3A3A3A), Color(0xFF8A7A4A), Color(0xFF0A0A0A)],
+  ];
   List<SeatInfo> _seats = [];
   List<SeatInfo?> _slotInfo = [];
   Set<int> _lockedSet = {};
@@ -132,13 +145,20 @@ class _RoomScreenState extends State<RoomScreen> {
         final p = await c.from('profiles').select('role,public_id').eq('id', c.auth.currentUser!.id).single();
         _admin = p['role'] == 'owner' || p['role'] == 'admin';
         _myId = '${p['public_id']}';
-        final r = await c.from('rooms').select('owner_id').eq('id', widget.roomId).single();
+        final r = await c.from('rooms').select('owner_id,locked,theme').eq('id', widget.roomId).single();
         _host = _admin || r['owner_id'] == c.auth.currentUser!.id;
+        _roomLocked = r['locked'] == true;
+        _theme = ((r['theme'] ?? 0) as num).toInt().clamp(0, 5);
+        if (_roomLocked && !_host) _lockedOut = true;
         try {
           final op = await c.from('profiles').select('public_id').eq('id', r['owner_id']).single();
           _ownerPid = (op['public_id'] as num).toInt();
         } catch (_) {}
       } catch (_) {}
+      if (_lockedOut) {
+        if (mounted) setState(() => _status = 'الغرفة مقفولة من صاحبها');
+        return;
+      }
       await dlog('room: creating Room');
       final room = lk.Room();
       await dlog('room: Room created');
@@ -242,6 +262,26 @@ class _RoomScreenState extends State<RoomScreen> {
       _emojiFly(uid, '${e['text']}'.substring(3));
     }
     if (e['kind'] == 'seats') _loadSeats();
+    if (e['kind'] == 'tool') {
+      final tp = Map.from(e['payload'] ?? {});
+      final v = ((tp['v'] ?? 0) as num).toInt();
+      setState(() {
+        switch ('${tp['k']}') {
+          case 'theme':
+            _theme = v.clamp(0, 5);
+            break;
+          case 'lock':
+            _roomLocked = v == 1;
+            break;
+          case 'clear_chat':
+            _events.removeWhere((x) => x['kind'] == 'chat');
+            break;
+          case 'clear_charm':
+            _charm.clear();
+            break;
+        }
+      });
+    }
     if (e['kind'] == 'invite') {
       final ip = Map.from(e['payload'] ?? {});
       if ('${ip['to']}' == _myId && _myId.isNotEmpty) _inviteReceived(e);
@@ -278,6 +318,7 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 
   void _fx(Map e) {
+    if (_fxOff) return;
     final p = Map.from(e['payload'] ?? {});
     if (p['icon'] == 'custom' && p['gift_id'] != null) {
       final ck = _fxKey++;
@@ -915,9 +956,9 @@ class _RoomScreenState extends State<RoomScreen> {
     return Scaffold(
       resizeToAvoidBottomInset: true,
       body: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-              colors: [Color(0xFF0D1B3A), Color(0xFF3B2A5A), Color(0xFFB5603A), Color(0xFF2A150A)], stops: [0, .45, .75, 1]),
+              colors: _themes[_theme], stops: const [0, .45, .75, 1]),
         ),
         child: Stack(children: [
           Positioned(top: -80, left: -60, child: Container(width: 260, height: 260, decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [gold.withOpacity(.22), Colors.transparent])))),
@@ -1020,6 +1061,8 @@ class _RoomScreenState extends State<RoomScreen> {
                   GestureDetector(onLongPress: _micOn ? _leaveSeat : null, child: _circleBtn(_micOn && !_muted ? Icons.mic : Icons.mic_off, _toggleMic, on: _micOn && !_muted)),
                   const SizedBox(width: 6),
                   _circleBtn(_speakerOn ? Icons.volume_up : Icons.volume_off, _toggleSpeaker),
+                  const SizedBox(width: 6),
+                  _circleBtn(Icons.tune, _toolsSheet),
                 ]),
               ),
             ]),
@@ -1079,6 +1122,85 @@ class _RoomScreenState extends State<RoomScreen> {
     );
   }
 
+  void _tool(String k, int v, String ok) {
+    if (demo) {
+      setState(() {
+        if (k == 'theme') _theme = v;
+        if (k == 'lock') _roomLocked = v == 1;
+      });
+      return;
+    }
+    _rpc('room_tool', {'p_room': widget.roomId, 'p_kind': k, 'p_val': v}, ok);
+  }
+
+  Widget _toolTile(IconData ic, String label, VoidCallback f, {bool on = false}) => InkWell(
+        onTap: f,
+        child: SizedBox(
+          width: 78,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 54, height: 54,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: on ? gold : Colors.white12),
+              child: Icon(ic, color: on ? Colors.black : Colors.white, size: 26),
+            ),
+            const SizedBox(height: 6),
+            Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, color: Colors.white70)),
+          ]),
+        ),
+      );
+
+  void _toolsSheet() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF1B1109),
+      useRootNavigator: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) {
+          void both(VoidCallback f) {
+            f();
+            set(() {});
+          }
+
+          return Directionality(
+            textDirection: TextDirection.rtl,
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const Text('أدوات الغرفة', style: TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 18)),
+                  const SizedBox(height: 16),
+                  Wrap(spacing: 10, runSpacing: 16, alignment: WrapAlignment.start, children: [
+                    _toolTile(_speakerOn ? Icons.volume_up : Icons.volume_off, 'كتم الغرفة', () => both(_toggleSpeaker), on: !_speakerOn),
+                    _toolTile(Icons.auto_awesome, 'تعطيل المؤثرات', () => both(() => setState(() => _fxOff = !_fxOff)), on: _fxOff),
+                    _toolTile(Icons.emoji_events, 'إخفاء جوائز الغرف الأخرى', () => both(() => hidePrizes = !hidePrizes), on: hidePrizes),
+                    if (_host) _toolTile(_roomLocked ? Icons.lock : Icons.lock_open, _roomLocked ? 'افتح الغرفة' : 'قفل الغرفة', () { Navigator.pop(ctx); _tool('lock', _roomLocked ? 0 : 1, _roomLocked ? 'الغرفة اتفتحت' : 'الغرفة اتقفلت'); }, on: _roomLocked),
+                    if (_host) _toolTile(Icons.cleaning_services, 'مسح الدردشة', () { Navigator.pop(ctx); _tool('clear_chat', 0, 'اتمسحت الدردشة'); }),
+                    if (_host) _toolTile(Icons.favorite_border, 'مسح الجاذبية', () { Navigator.pop(ctx); _tool('clear_charm', 0, 'اتصفّرت الجاذبية'); }),
+                  ]),
+                  if (_host) ...[
+                    const SizedBox(height: 18),
+                    const Align(alignment: Alignment.centerRight, child: Text('سمة الغرفة', style: TextStyle(color: Colors.white70))),
+                    const SizedBox(height: 8),
+                    Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+                      for (var i = 0; i < _themes.length; i++)
+                        GestureDetector(
+                          onTap: () { Navigator.pop(ctx); _tool('theme', i, 'اتغيرت السمة'); },
+                          child: Container(
+                            width: 44, height: 44,
+                            decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: _themes[i]), border: Border.all(color: _theme == i ? gold : Colors.white24, width: _theme == i ? 3 : 1)),
+                          ),
+                        ),
+                    ]),
+                  ],
+                ]),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Widget _slotW(int i) {
     final x = i < _slotInfo.length ? _slotInfo[i] : null;
     if (x != null) return _seat(x);
@@ -1090,13 +1212,17 @@ class _RoomScreenState extends State<RoomScreen> {
           width: 70, height: 70,
           child: Center(
             child: Container(
-              width: 52, height: 52,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.black26, border: Border.all(color: gold.withOpacity(.35))),
-              child: Icon(locked ? Icons.lock : Icons.chair_alt, color: gold.withOpacity(.35), size: 22),
+              width: 62, height: 62,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Colors.white.withOpacity(.22), Colors.white.withOpacity(.07)]),
+                border: Border.all(color: Colors.white.withOpacity(.12)),
+              ),
+              child: Icon(locked ? Icons.lock : Icons.mic, color: const Color(0xFFFFE08A), size: 30),
             ),
           ),
         ),
-        Text('$n', style: const TextStyle(fontSize: 11, color: Colors.white38)),
+        Text('$n', style: const TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold)),
       ]);
 }
 
