@@ -213,6 +213,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String name = '';
   String? avatar;
   bool isAdmin = demo;
+  bool isOwner = false;
   List<RoomItem> rooms = [];
   bool loading = true;
 
@@ -252,6 +253,7 @@ class _HomeScreenState extends State<HomeScreen> {
       name = p['display_name'] as String;
       avatar = p['avatar_url'] as String?;
       isAdmin = p['role'] == 'owner' || p['role'] == 'admin';
+      isOwner = p['role'] == 'owner';
       coins = (w['balance'] as num).toInt();
       rooms = [for (final x in r) RoomItem(x['id'], x['name'], x['seats'], cover: x['cover_url'], listeners: ((x['listeners'] ?? 0) as num).toInt())];
       loading = false;
@@ -485,7 +487,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: ListView(padding: const EdgeInsets.all(16), children: [
           _banner(),
           Row(children: [
-            Container(
+            if (!isOwner) Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(20), border: Border.all(color: gold.withOpacity(.5))),
               child: Row(children: [
