@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
-import 'main.dart' show gold;
+import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'main.dart' show gold, demo;
 import 'wallet.dart';
 
 bool _shown = false;
@@ -17,6 +20,25 @@ void showPromoPopup(BuildContext context) {
   );
 }
 
+Future<void> _invite(BuildContext context) async {
+  String code = '';
+  if (!demo) {
+    try {
+      final c = Supabase.instance.client;
+      final p = await c.from('profiles').select('invite_code').eq('id', c.auth.currentUser!.id).single();
+      code = '${p['invite_code'] ?? ''}';
+    } catch (_) {}
+  }
+  final text = 'تعالى على altloo Eg، غرف صوتية عربي. حمّل التطبيق: https://github.com/mohamedhamda070-cell/altloo_app/releases/download/latest/altloo-eg.apk${code.isEmpty ? '' : '\nكود الدعوة بتاعي: $code'}';
+  await Clipboard.setData(ClipboardData(text: text));
+  try {
+    await launchUrl(Uri.parse('https://wa.me/?text=${Uri.encodeComponent(text)}'), mode: LaunchMode.externalApplication);
+  } catch (_) {}
+  if (context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Directionality(textDirection: TextDirection.rtl, child: Text('اتنسخ نص الدعوة وكمان اتفتح واتساب'))));
+  }
+}
+
 class _PromoPopup extends StatefulWidget {
   const _PromoPopup();
   @override
@@ -30,6 +52,7 @@ class _PromoPopupState extends State<_PromoPopup> {
   static const cards = [
     ['أسطورة', 'الشحن', '💎', 'اشحن وكن من الأساطير', 'recharge'],
     ['Pretty', 'ID', '🛡️', 'رقم مميز يعبّر عنك', 'id'],
+    ['دعوة', 'الأصدقاء', '🎁', 'ادعو صحابك وخدوا مكافأة', 'invite'],
   ];
 
   Widget _card(List<String> c, bool on) {
@@ -39,6 +62,11 @@ class _PromoPopupState extends State<_PromoPopup> {
       child: GestureDetector(
         onTap: () {
           Navigator.pop(context);
+          if (c[4] == 'invite') {
+            Navigator.pop(context);
+            _invite(context);
+            return;
+          }
           if (c[4] == 'recharge') {
             Navigator.push(context, MaterialPageRoute(builder: (_) => const RechargeScreen()));
           } else {
