@@ -21,6 +21,7 @@ import 'update.dart';
 import 'promo.dart';
 import 'wallet.dart';
 import 'agents.dart';
+import 'hosts.dart';
 
 const supabaseUrl = 'https://xqnkufiguoksdvlrfjqr.supabase.co';
 const supabaseKey = 'sb_publishable_QX_rqKTHoSZNtPXOB8GIjg_IdYG3EZH';
@@ -29,7 +30,7 @@ const card = Color(0xFF24170B);
 const gold = Color(0xFFE8B84A);
 const redBanner = Color(0xFF8A2222);
 const livekitUrl = 'wss://altloo-carlax43.livekit.cloud';
-const buildTag = 'b21';
+const buildTag = 'b22';
 const buildNum = int.fromEnvironment('BUILD_NUM', defaultValue: 0);
 const demo = bool.fromEnvironment('DEMO');
 const demoSignedIn = bool.fromEnvironment('DEMO_IN');
@@ -137,6 +138,7 @@ class Gate extends StatelessWidget {
     if (demo && demoPage == 'vip') return const VipScreen();
     if (demo && demoPage == 'recharge') return const RechargeScreen();
     if (demo && demoPage == 'agents') return const AgentsScreen();
+    if (demo && demoPage == 'hosts') return const HostAgencyScreen();
     if (demo && demoPage == 'profile') return const ProfileEditScreen();
     if (demo && demoPage == 'games') return Scaffold(appBar: AppBar(title: const Text('ألعاب')), body: const GamesScreen());
     if (demo && demoPage == 'platformer') return const PlatformerGame();
@@ -488,6 +490,14 @@ class _HomeScreenState extends State<HomeScreen> {
           title: const Text('ملفي الشخصي وجدار الهدايا'),
           trailing: const Icon(Icons.chevron_left),
           onTap: () => openProfile(context, publicId ?? 0),
+        ),
+        const SizedBox(height: 8),
+        ListTile(
+          tileColor: card,
+          leading: const Icon(Icons.business_center, color: gold),
+          title: const Text('وكالة مضيفين'),
+          trailing: const Icon(Icons.chevron_left),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HostAgencyScreen())),
         ),
         const SizedBox(height: 8),
         ListTile(

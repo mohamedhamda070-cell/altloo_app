@@ -18,7 +18,8 @@ const vipColors = [Color(0xFF1F7A45), Color(0xFF1C7C8F), Color(0xFF6A3FB5), Colo
 // ---------------------------------------------------------------- recharge / VIP request
 class RechargeScreen extends StatefulWidget {
   final bool vip;
-  const RechargeScreen({super.key, this.vip = false});
+  final int level;
+  const RechargeScreen({super.key, this.vip = false, this.level = 1});
   @override
   State<RechargeScreen> createState() => _RechargeScreenState();
 }
@@ -112,7 +113,7 @@ class _RechargeScreenState extends State<RechargeScreen> {
       msg = '';
     });
     try {
-      await _c.rpc('request_recharge', params: {'p_kind': widget.vip ? 'vip' : (tab == 1 ? 'diamonds' : 'coins'), 'p_pack': widget.vip ? null : pack, 'p_note': note.text.trim()});
+      await _c.rpc('request_recharge', params: {'p_kind': widget.vip ? 'vip' : (tab == 1 ? 'diamonds' : 'coins'), 'p_pack': widget.vip ? '${widget.level}' : pack, 'p_note': note.text.trim()});
       msg = 'طلبك اتبعت ✅ هنتواصل معاك من خدمة العملاء قريب.';
       note.clear();
       await _load();
@@ -125,9 +126,9 @@ class _RechargeScreenState extends State<RechargeScreen> {
   @override
   Widget build(BuildContext context) {
     final pk = _pk;
-    final amount = widget.vip ? vipEgp : (pk?['price_egp'] ?? 0);
+    final amount = widget.vip ? (vipEgp * (20 + 5 * (widget.level - 1)) / 20).round() : (pk?['price_egp'] ?? 0);
     return _rtl(Scaffold(
-      appBar: AppBar(title: Text(widget.vip ? 'اشتراك VIP (٣٠ يوم)' : 'شحن الرصيد')),
+      appBar: AppBar(title: Text(widget.vip ? 'اشتراك VIP${widget.level} (٣٠ يوم)' : 'شحن الرصيد')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         if (!widget.vip)
           Container(
@@ -239,7 +240,7 @@ class _RechargeScreenState extends State<RechargeScreen> {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(14)),
-            child: Text('اشتراك VIP شهر كامل: \$20 (حوالي ${_f(vipEgp)} جنيه)', style: const TextStyle(fontSize: 16)),
+            child: Text('اشتراك VIP${widget.level} شهر كامل: \$${20 + 5 * (widget.level - 1)} (حوالي ${_f(amount)} جنيه)', style: const TextStyle(fontSize: 16)),
           ),
         if (tab == 0 || widget.vip) ...[
         const SizedBox(height: 16),
@@ -365,6 +366,7 @@ class _VipScreenState extends State<VipScreen> {
                   Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('VIP${i + 1}', style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: Color(0xFFFFE08A))),
                     const SizedBox(height: 4),
+                    Text('\$${20 + 5 * i} / شهر', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18)),
                     Text('${_f(vipPoints[i])} نقطة ترقية', style: const TextStyle(color: Color(0xFFFFE08A), fontWeight: FontWeight.bold)),
                     if (level == i + 1) const Text('مستواك الحالي', style: TextStyle(color: Colors.white70, fontSize: 12)),
                   ])),
@@ -402,9 +404,9 @@ class _VipScreenState extends State<VipScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Column(children: [
-              SizedBox(width: double.infinity, height: 50, child: FilledButton(style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black), onPressed: busy ? null : _buy, child: const Text('اشترك ٣٠ يوم بـ 50,000 كوين', style: TextStyle(fontWeight: FontWeight.bold)))),
+              if (page == 0) SizedBox(width: double.infinity, height: 50, child: FilledButton(style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black), onPressed: busy ? null : _buy, child: const Text('اشترك ٣٠ يوم بـ 50,000 كوين', style: TextStyle(fontWeight: FontWeight.bold)))),
               const SizedBox(height: 8),
-              SizedBox(width: double.infinity, height: 50, child: OutlinedButton(style: OutlinedButton.styleFrom(side: const BorderSide(color: gold), foregroundColor: gold), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RechargeScreen(vip: true))), child: const Text('اشترك بـ \$20 (تحويل)'))),
+              SizedBox(width: double.infinity, height: 50, child: OutlinedButton(style: OutlinedButton.styleFrom(side: const BorderSide(color: gold), foregroundColor: gold), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => RechargeScreen(vip: true, level: page + 1))), child: Text('اشترك VIP${page + 1} بـ \$${20 + 5 * page} (طلب)'))),
               const SizedBox(height: 24),
             ]),
           ),
@@ -727,7 +729,7 @@ class _PaymentsAdminScreenState extends State<PaymentsAdminScreen> {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text('${r['profiles']?['display_name']} (ID ${r['profiles']?['public_id']})  •  ${r['kind'] == 'vip' ? 'VIP' : '${_f(r['coins'])} ${r['kind'] == 'diamonds' ? 'ألماس' : 'كوين'}'}  •  ${r['amount_egp']} جنيه', style: const TextStyle(color: gold, fontWeight: FontWeight.bold)),
+            Text('${r['profiles']?['display_name']} (ID ${r['profiles']?['public_id']})  •  ${r['kind'] == 'vip' ? 'VIP${r['coins']}' : '${_f(r['coins'])} ${r['kind'] == 'diamonds' ? 'ألماس' : 'كوين'}'}  •  ${r['amount_egp']} جنيه', style: const TextStyle(color: gold, fontWeight: FontWeight.bold)),
             const SizedBox(height: 10),
             if (url != null) ConstrainedBox(constraints: const BoxConstraints(maxHeight: 380), child: Image.network(url)) else Text((r['note'] ?? '').toString().isEmpty ? 'طلب شحن بدون إيصال، كلّم المستخدم من خدمة العملاء' : 'رسالته: ${r['note']}'),
             const SizedBox(height: 10),
@@ -752,7 +754,7 @@ class _PaymentsAdminScreenState extends State<PaymentsAdminScreen> {
         for (final r in rows)
           ListTile(
             leading: Icon(r['status'] == 'approved' ? Icons.check_circle : r['status'] == 'rejected' ? Icons.cancel : Icons.hourglass_top, color: r['status'] == 'approved' ? Colors.greenAccent : r['status'] == 'rejected' ? Colors.redAccent : gold),
-            title: Text('${r['profiles']?['display_name']} • ${r['kind'] == 'vip' ? 'VIP' : '${_f(r['coins'])} ${r['kind'] == 'diamonds' ? 'ألماس' : 'كوين'}'}'),
+            title: Text('${r['profiles']?['display_name']} • ${r['kind'] == 'vip' ? 'VIP${r['coins']}' : '${_f(r['coins'])} ${r['kind'] == 'diamonds' ? 'ألماس' : 'كوين'}'}'),
             subtitle: Text('${r['amount_egp']} جنيه • ${r['method']} • ${r['status']}'),
             onTap: () => _open(r),
           ),

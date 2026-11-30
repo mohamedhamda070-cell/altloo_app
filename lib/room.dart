@@ -42,6 +42,11 @@ class _RoomScreenState extends State<RoomScreen> {
   final List<Map> _emojis = [];
   bool _speakerOn = true;
   List<SeatInfo> _seats = [];
+  List<SeatInfo?> _slotInfo = [];
+  Set<int> _lockedSet = {};
+  final Map<int, Map> _dbSeats = {};
+  bool _dbLoaded = false;
+  int _ownerPid = 0;
   int _listeners = 0;
   int _coins = 0;
   bool _host = false;
@@ -95,6 +100,8 @@ class _RoomScreenState extends State<RoomScreen> {
     for (var i = 0; i < _seats.length; i++) {
       _prof[_seats[i].id] = {'vip_level': i, 'display_name': _seats[i].name};
     }
+    _slotInfo = [for (var i = 0; i < widget.seats; i++) i < _seats.length ? _seats[i] : null];
+    if (widget.seats > 9) _lockedSet = {9};
     _charm['10015'] = 532;
     _charm['10021'] = 1200;
     _events.addAll([
@@ -127,6 +134,10 @@ class _RoomScreenState extends State<RoomScreen> {
         _myId = '${p['public_id']}';
         final r = await c.from('rooms').select('owner_id').eq('id', widget.roomId).single();
         _host = _admin || r['owner_id'] == c.auth.currentUser!.id;
+        try {
+          final op = await c.from('profiles').select('public_id').eq('id', r['owner_id']).single();
+          _ownerPid = (op['public_id'] as num).toInt();
+        } catch (_) {}
       } catch (_) {}
       await dlog('room: creating Room');
       final room = lk.Room();
@@ -148,6 +159,7 @@ class _RoomScreenState extends State<RoomScreen> {
       } catch (e) {
         await dlog('speaker: $e');
       }
+      await _loadSeats();
       _refresh();
       if (mounted) setState(() => _status = '');
       _startEvents();
@@ -229,6 +241,11 @@ class _RoomScreenState extends State<RoomScreen> {
       final uid = '${e['user_id']}';
       _emojiFly(uid, '${e['text']}'.substring(3));
     }
+    if (e['kind'] == 'seats') _loadSeats();
+    if (e['kind'] == 'invite') {
+      final ip = Map.from(e['payload'] ?? {});
+      if ('${ip['to']}' == _myId && _myId.isNotEmpty) _inviteReceived(e);
+    }
     if (e['kind'] == 'music') _music.handle(e, live: true, onChange: () { if (mounted) setState(() {}); });
     if (e['kind'] == 'gift') _fx(e);
     if (e['kind'] == 'join') _entry(e);
@@ -295,18 +312,261 @@ class _RoomScreenState extends State<RoomScreen> {
     lk.TrackPublication? micPub(lk.Participant p) => p.getTrackPublicationBySource(lk.TrackSource.microphone);
     final onMic = all.where((p) => micPub(p) != null).toList();
     final myPub = room.localParticipant == null ? null : micPub(room.localParticipant!);
+    final byId = {for (final p in all) p.identity: p};
+    final slotN = widget.seats;
+    final slots = List<SeatInfo?>.filled(slotN, null);
+    final locked = <int>{};
+    var inDb = false;
+    if (_dbLoaded) {
+      _dbSeats.forEach((idx, row) {
+        if (idx < 0 || idx >= slotN) return;
+        if (row['locked'] == true) {
+          locked.add(idx);
+          return;
+        }
+        final id = '${row['public_id']}';
+        final p = byId[id];
+        final nm = (p != null && p.name.isNotEmpty) ? p.name : '${(_prof[id] ?? {})['display_name'] ?? id}';
+        final mine = id == _myId;
+        if (mine) inDb = true;
+        slots[idx] = SeatInfo(id, nm, speaking: p?.isSpeaking ?? false, muted: p == null ? true : (micPub(p)?.muted ?? true), isMe: mine);
+      });
+      if (!inDb && myPub != null) {
+        room.localParticipant?.setMicrophoneEnabled(false);
+      }
+    }
     setState(() {
-      _micOn = myPub != null;
-      _muted = myPub?.muted ?? false;
-      _seats = [
-        for (final p in onMic.take(widget.seats))
-          SeatInfo(p.identity, p.name.isEmpty ? p.identity : p.name,
-              speaking: p.isSpeaking, muted: micPub(p)?.muted ?? false, isMe: p is lk.LocalParticipant)
-      ];
-      _listeners = all.length - _seats.length;
+      if (_dbLoaded) {
+        _micOn = inDb;
+        _muted = myPub == null ? true : (myPub.muted);
+        _slotInfo = slots;
+        _lockedSet = locked;
+        _seats = [for (final x in slots) if (x != null) x];
+        _listeners = all.length - _seats.length;
+      } else {
+        _micOn = myPub != null;
+        _muted = myPub?.muted ?? false;
+        _seats = [
+          for (final p in onMic.take(widget.seats))
+            SeatInfo(p.identity, p.name.isEmpty ? p.identity : p.name,
+                speaking: p.isSpeaking, muted: micPub(p)?.muted ?? false, isMe: p is lk.LocalParticipant)
+        ];
+        _listeners = all.length - _seats.length;
+      }
     });
-    _loadProfiles([for (final p in all) p.identity]);
+    _loadProfiles([for (final p in all) p.identity, for (final x in _seats) x.id]);
   }
+
+  Future<void> _loadSeats() async {
+    if (demo) return;
+    try {
+      final rows = await Supabase.instance.client.from('room_seats').select('idx,public_id,locked').eq('room_id', widget.roomId);
+      _dbSeats
+        ..clear()
+        ..addAll({for (final r in rows) (r['idx'] as num).toInt(): Map.from(r)});
+      _dbLoaded = true;
+      _refresh();
+    } catch (e) {
+      dlog('seats: $e');
+    }
+  }
+
+  Future<bool> _takeSeat(int idx) async {
+    try {
+      await Supabase.instance.client.rpc('take_seat', params: {'p_room': widget.roomId, 'p_idx': idx});
+      await _loadSeats();
+      return true;
+    } catch (e) {
+      final t = e.toString();
+      if (t.contains('follow required')) {
+        await _followDialog();
+      } else if (t.contains('locked')) {
+        _msg('المايك ده مقفول');
+      } else if (t.contains('taken')) {
+        _msg('المايك ده فيه حد');
+      } else {
+        _msg('مقدرناش نقعدك على المايك');
+      }
+      await _loadSeats();
+      return false;
+    }
+  }
+
+  Future<void> _followDialog() async {
+    if (!mounted) return;
+    await showDialog(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('لازم تتابع الغرفة'),
+          content: const Text('علشان تطلع على المايك لازم تتابع صاحب الغرفة الأول.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('لاحقا')),
+            FilledButton(
+              onPressed: () async {
+                Navigator.pop(ctx);
+                try {
+                  await Supabase.instance.client.rpc('follow_user', params: {'p_public': _ownerPid, 'p_on': true});
+                  _msg('تابعت الغرفة ✅ اضغط على المايك تاني');
+                } catch (_) {
+                  _msg('مقدرناش نتابع');
+                }
+              },
+              child: const Text('تابع'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _sitAt(int idx) async {
+    if (demo) {
+      setState(() => _micOn = true);
+      return;
+    }
+    final room = _room;
+    if (room == null) {
+      _msg('لسه بيتوصل. استنى ثانية.');
+      return;
+    }
+    if (_micOn) {
+      await _takeSeat(idx);
+      return;
+    }
+    final st = await Permission.microphone.request();
+    if (!st.isGranted) {
+      _msg('لازم تسمح للمايك من إعدادات الموبايل');
+      if (st.isPermanentlyDenied) await openAppSettings();
+      return;
+    }
+    if (!await _takeSeat(idx)) return;
+    try {
+      await room.localParticipant?.setMicrophoneEnabled(true);
+    } catch (_) {}
+    _refresh();
+  }
+
+  int? _firstFree() {
+    for (var i = 0; i < widget.seats; i++) {
+      if (_dbSeats[i] == null) return i;
+    }
+    return null;
+  }
+
+  void _slotTap(int i) {
+    final s = i < _slotInfo.length ? _slotInfo[i] : null;
+    if (s != null) {
+      _seatMenu(s, idx: i);
+      return;
+    }
+    final locked = _lockedSet.contains(i);
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF1B1109),
+      useRootNavigator: true,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            ListTile(title: Text('مايك ${i + 1}${locked ? ' (مقفول)' : ''}', style: const TextStyle(color: gold, fontWeight: FontWeight.bold))),
+            if (!locked || _host)
+              ListTile(
+                leading: const Icon(Icons.mic, color: gold),
+                title: Text(_micOn ? 'انقل نفسك هنا' : 'اقعد على المايك'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _sitAt(i);
+                },
+              ),
+            if (_host)
+              ListTile(
+                leading: Icon(locked ? Icons.lock_open : Icons.lock, color: gold),
+                title: Text(locked ? 'افتح المايك' : 'اقفل المايك'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  if (!demo) _rpc('set_seat_lock', {'p_room': widget.roomId, 'p_idx': i, 'p_locked': !locked}, locked ? 'اتفتح' : 'اتقفل');
+                },
+              ),
+            if (_host && !locked)
+              ListTile(
+                leading: const Icon(Icons.person_add, color: gold),
+                title: const Text('ابعت دعوة لحد في الغرفة'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _inviteSheet(i);
+                },
+              ),
+            if (!_host && locked) const ListTile(title: Text('المايك ده مقفول من صاحب الغرفة', style: TextStyle(color: Colors.white60))),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  void _inviteSheet(int idx) {
+    final room = _room;
+    final people = <MapEntry<String, String>>[];
+    if (room != null) {
+      for (final p in room.remoteParticipants.values) {
+        if (_dbSeats.values.any((r) => '${r['public_id']}' == p.identity)) continue;
+        people.add(MapEntry(p.identity, p.name.isEmpty ? p.identity : p.name));
+      }
+    }
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF1B1109),
+      useRootNavigator: true,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: ListView(shrinkWrap: true, children: [
+            ListTile(title: Text('ادعي حد لمايك ${idx + 1}', style: const TextStyle(color: gold, fontWeight: FontWeight.bold))),
+            if (people.isEmpty) const ListTile(title: Text('مفيش حد تاني في الغرفة', style: TextStyle(color: Colors.white60))),
+            for (final x in people)
+              ListTile(
+                leading: const Icon(Icons.person, color: gold),
+                title: Text(x.value),
+                subtitle: Text('ID ${x.key}'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  final pid = int.tryParse(x.key);
+                  if (pid != null) _rpc('invite_to_seat', {'p_room': widget.roomId, 'p_idx': idx, 'p_public_id': pid}, 'الدعوة اتبعتت');
+                },
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  void _inviteReceived(Map e) {
+    final p = Map.from(e['payload'] ?? {});
+    final idx = ((p['idx'] ?? 0) as num).toInt();
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('دعوة للمايك 🎤'),
+          content: Text('${e['name'] ?? 'صاحب الغرفة'} بيدعيك تطلع على المايك ${idx + 1}'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('رفض')),
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                _sitAt(idx);
+              },
+              child: const Text('قبول'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
 
   Future<void> _loadProfiles(List<String> ids) async {
     final need = [for (final i in ids) if (!_prof.containsKey(i) && int.tryParse(i) != null) int.parse(i)];
@@ -337,7 +597,7 @@ class _RoomScreenState extends State<RoomScreen> {
     }
     try {
       if (!_micOn) {
-        if (_seats.length >= widget.seats) {
+        if (_dbLoaded && _firstFree() == null) {
           _msg('المقاعد كلها مليانة');
           return;
         }
@@ -349,6 +609,7 @@ class _RoomScreenState extends State<RoomScreen> {
           if (st.isPermanentlyDenied) await openAppSettings();
           return;
         }
+        if (_dbLoaded && !await _takeSeat(_firstFree() ?? 0)) return;
       }
       await dlog('mic: seated=$_micOn muted=$_muted');
       final lp = room.localParticipant;
@@ -377,7 +638,8 @@ class _RoomScreenState extends State<RoomScreen> {
     }
     try {
       await _room?.localParticipant?.setMicrophoneEnabled(false);
-      _refresh();
+      await Supabase.instance.client.rpc('leave_seat', params: {'p_room': widget.roomId});
+      await _loadSeats();
       _msg('نزلت من المايك');
     } catch (_) {}
   }
@@ -486,7 +748,7 @@ class _RoomScreenState extends State<RoomScreen> {
     }
   }
 
-  void _seatMenu(SeatInfo s) {
+  void _seatMenu(SeatInfo s, {int? idx}) {
     final nm = s.name;
     showModalBottomSheet(
       context: context,
@@ -539,6 +801,15 @@ class _RoomScreenState extends State<RoomScreen> {
                 onTap: () {
                   Navigator.pop(ctx);
                   openDm(context, int.parse(s.id), nm);
+                },
+              ),
+            if (_host && !s.isMe && idx != null)
+              ListTile(
+                leading: const Icon(Icons.mic_off, color: Colors.redAccent),
+                title: const Text('نزّله من المايك'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  if (!demo) _rpc('kick_seat', {'p_room': widget.roomId, 'p_idx': idx}, 'اتنزل');
                 },
               ),
             if (_host && !s.isMe)
@@ -667,10 +938,10 @@ class _RoomScreenState extends State<RoomScreen> {
                         child: _chip(_music.localMuted ? Icons.music_off : Icons.music_note, _music.localMuted ? 'مكتوم' : _music.title),
                       ),
                     ),
-                  if (_host)
+                  if (_host || _micOn)
                     IconButton(
                       visualDensity: VisualDensity.compact,
-                      onPressed: () => hostMusicSheet(context, widget.roomId, _music.playing),
+                      onPressed: () => hostMusicSheet(context, widget.roomId, _music.playing, host: _host),
                       icon: const Icon(Icons.library_music, color: gold, size: 22),
                     ),
                   const Spacer(),
@@ -695,7 +966,7 @@ class _RoomScreenState extends State<RoomScreen> {
                   mainAxisSpacing: 4,
                   crossAxisSpacing: 2,
                   childAspectRatio: 0.72,
-                  children: [for (var i = 0; i < slots; i++) i < _seats.length ? _seat(_seats[i]) : _empty(i + 1)],
+                  children: [for (var i = 0; i < slots; i++) _dbLoaded || demo ? _slotW(i) : (i < _seats.length ? _seat(_seats[i]) : _empty(i + 1))],
                 ),
               ),
               Expanded(
@@ -808,14 +1079,20 @@ class _RoomScreenState extends State<RoomScreen> {
     );
   }
 
-  Widget _empty(int n) => Column(children: [
+  Widget _slotW(int i) {
+    final x = i < _slotInfo.length ? _slotInfo[i] : null;
+    if (x != null) return _seat(x);
+    return GestureDetector(onTap: () => _slotTap(i), child: _empty(i + 1, locked: _lockedSet.contains(i)));
+  }
+
+  Widget _empty(int n, {bool locked = false}) => Column(children: [
         SizedBox(
           width: 70, height: 70,
           child: Center(
             child: Container(
               width: 52, height: 52,
               decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.black26, border: Border.all(color: gold.withOpacity(.35))),
-              child: Icon(Icons.chair_alt, color: gold.withOpacity(.35), size: 22),
+              child: Icon(locked ? Icons.lock : Icons.chair_alt, color: gold.withOpacity(.35), size: 22),
             ),
           ),
         ),

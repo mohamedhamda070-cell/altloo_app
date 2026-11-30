@@ -58,43 +58,133 @@ class RoomMusic {
   }
 }
 
-void hostMusicSheet(BuildContext context, String roomId, bool playing) {
+void hostMusicSheet(BuildContext context, String roomId, bool playing, {bool host = true}) {
   showModalBottomSheet(
     context: context,
     backgroundColor: const Color(0xFF1B1109),
     useRootNavigator: true,
-    builder: (ctx) => Directionality(
-      textDirection: TextDirection.rtl,
-      child: SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const ListTile(title: Text('🎵 موسيقى الغرفة', style: TextStyle(color: gold, fontWeight: FontWeight.bold))),
-          ListTile(
-            leading: const Icon(Icons.upload_file, color: gold),
-            title: const Text('اختار أغنية من الموبايل (mp3، لحد 15 ميجا)'),
-            onTap: () async {
-              Navigator.pop(ctx);
-              await _pickAndPlay(context, roomId);
-            },
-          ),
-          if (playing)
-            ListTile(
-              leading: const Icon(Icons.stop_circle, color: Colors.redAccent),
-              title: const Text('وقف الموسيقى'),
-              onTap: () async {
-                Navigator.pop(ctx);
-                if (demo) return;
-                try {
-                  await Supabase.instance.client.rpc('room_music', params: {'p_room': roomId, 'p_url': '', 'p_title': '', 'p_on': false});
-                } catch (_) {}
-              },
-            ),
-        ]),
-      ),
-    ),
+    isScrollControlled: true,
+    builder: (ctx) => _MusicList(roomId: roomId, playing: playing, host: host, outer: context),
   );
 }
 
-Future<void> _pickAndPlay(BuildContext context, String roomId) async {
+class _MusicList extends StatefulWidget {
+  final String roomId;
+  final bool playing, host;
+  final BuildContext outer;
+  const _MusicList({required this.roomId, required this.playing, required this.host, required this.outer});
+  @override
+  State<_MusicList> createState() => _MusicListState();
+}
+
+class _MusicListState extends State<_MusicList> {
+  List<Map> songs = [];
+  bool loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (demo) {
+      setState(() {
+        loading = false;
+        songs = [
+          {'id': '1', 'title': 'أغنية الصباح', 'url': ''},
+          {'id': '2', 'title': 'ليالي القاهرة', 'url': ''},
+          {'id': '3', 'title': 'سهرة الغرفة', 'url': ''},
+        ];
+      });
+      return;
+    }
+    try {
+      final r = await Supabase.instance.client.from('room_playlist').select('id,title,url').eq('room_id', widget.roomId).order('created_at');
+      if (mounted) setState(() { songs = [for (final x in r) Map.from(x)]; loading = false; });
+    } catch (_) {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  void _msg(String t) {
+    if (mounted) ScaffoldMessenger.of(widget.outer).showSnackBar(SnackBar(content: Text(t)));
+  }
+
+  Future<void> _play(Map s) async {
+    Navigator.pop(context);
+    if (demo) return;
+    try {
+      await Supabase.instance.client.rpc('room_music', params: {'p_room': widget.roomId, 'p_url': s['url'], 'p_title': s['title'], 'p_on': true});
+    } catch (_) {
+      _msg('مقدرناش نشغّل الأغنية');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * .7),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const ListTile(title: Text('🎵 قايمة أغاني الغرفة', style: TextStyle(color: gold, fontWeight: FontWeight.bold))),
+            if (widget.host)
+              ListTile(
+                leading: const Icon(Icons.upload_file, color: gold),
+                title: const Text('ضيف أغنية من الموبايل (mp3، لحد 15 ميجا)'),
+                onTap: () async {
+                  Navigator.pop(context);
+                  await _pickAndAdd(widget.outer, widget.roomId);
+                },
+              ),
+            if (widget.playing)
+              ListTile(
+                leading: const Icon(Icons.stop_circle, color: Colors.redAccent),
+                title: const Text('وقف الموسيقى'),
+                onTap: () async {
+                  Navigator.pop(context);
+                  if (demo) return;
+                  try {
+                    await Supabase.instance.client.rpc('room_music', params: {'p_room': widget.roomId, 'p_url': '', 'p_title': '', 'p_on': false});
+                  } catch (_) {}
+                },
+              ),
+            const Divider(height: 1),
+            if (loading) const Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()),
+            if (!loading && songs.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('القايمة فاضية', style: TextStyle(color: Colors.white54))),
+            Flexible(
+              child: ListView(shrinkWrap: true, children: [
+                for (final s in songs)
+                  ListTile(
+                    leading: const Icon(Icons.play_circle_fill, color: gold),
+                    title: Text('${s['title']}'),
+                    onTap: () => _play(s),
+                    trailing: widget.host
+                        ? IconButton(
+                            icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                            onPressed: () async {
+                              if (!demo) {
+                                try {
+                                  await Supabase.instance.client.rpc('delete_room_song', params: {'p_id': s['id']});
+                                } catch (_) {}
+                              }
+                              setState(() => songs.remove(s));
+                            },
+                          )
+                        : null,
+                  ),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+Future<void> _pickAndAdd(BuildContext context, String roomId) async {
   void msg(String t) {
     if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
   }
@@ -119,8 +209,8 @@ Future<void> _pickAndPlay(BuildContext context, String roomId) async {
     await c.storage.from('music').uploadBinary(path, bytes, fileOptions: FileOptions(contentType: ext == 'm4a' ? 'audio/mp4' : 'audio/mpeg'));
     final url = c.storage.from('music').getPublicUrl(path);
     final title = f.name.replaceAll(RegExp(r'\.[^.]+$'), '');
-    await c.rpc('room_music', params: {'p_room': roomId, 'p_url': url, 'p_title': title, 'p_on': true});
-    msg('الأغنية اشتغلت في الغرفة 🎵');
+    await c.rpc('add_room_song', params: {'p_room': roomId, 'p_title': title, 'p_url': url});
+    msg('الأغنية اتضافت للقايمة 🎵');
   } catch (e) {
     msg('مقدرناش نشغّل الأغنية');
   }
