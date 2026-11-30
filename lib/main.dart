@@ -6,6 +6,7 @@ import 'dart:ui' show PlatformDispatcher;
 
 import 'admin.dart';
 import 'dlog.dart';
+import 'dm.dart';
 import 'banners.dart';
 import 'members.dart';
 import 'room.dart';
@@ -19,7 +20,7 @@ const card = Color(0xFF24170B);
 const gold = Color(0xFFE8B84A);
 const redBanner = Color(0xFF8A2222);
 const livekitUrl = 'wss://altloo-carlax43.livekit.cloud';
-const buildTag = 'b7';
+const buildTag = 'b8';
 const buildNum = int.fromEnvironment('BUILD_NUM', defaultValue: 0);
 const demo = bool.fromEnvironment('DEMO');
 const demoSignedIn = bool.fromEnvironment('DEMO_IN');
@@ -207,6 +208,7 @@ class _HomeScreenState extends State<HomeScreen> {
   int? publicId;
   int? coins;
   String name = '';
+  String? avatar;
   bool isAdmin = demo;
   List<RoomItem> rooms = [];
   bool loading = true;
@@ -244,6 +246,7 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       publicId = p['public_id'] as int;
       name = p['display_name'] as String;
+      avatar = p['avatar_url'] as String?;
       isAdmin = p['role'] == 'owner' || p['role'] == 'admin';
       coins = (w['balance'] as num).toInt();
       rooms = [for (final x in r) RoomItem(x['id'], x['name'], x['seats'])];
@@ -316,7 +319,7 @@ class _HomeScreenState extends State<HomeScreen> {
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(18), border: Border.all(color: gold.withOpacity(.4))),
           child: Row(children: [
-            const CircleAvatar(radius: 30, backgroundColor: gold, child: Icon(Icons.person, color: Colors.black, size: 34)),
+            CircleAvatar(radius: 30, backgroundColor: gold, backgroundImage: avatar != null && avatar!.isNotEmpty ? NetworkImage(avatar!) : null, child: avatar != null && avatar!.isNotEmpty ? null : const Icon(Icons.person, color: Colors.black, size: 34)),
             const SizedBox(width: 14),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
@@ -476,14 +479,14 @@ class _HomeScreenState extends State<HomeScreen> {
         onDestinationSelected: (i) => setState(() => tab = i),
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home, color: Colors.black), label: 'الغرف'),
-          NavigationDestination(icon: Icon(Icons.card_giftcard), selectedIcon: Icon(Icons.card_giftcard, color: Colors.black), label: 'الهدايا'),
+          NavigationDestination(icon: Icon(Icons.chat_bubble_outline), selectedIcon: Icon(Icons.chat_bubble, color: Colors.black), label: 'الرسائل'),
           NavigationDestination(icon: Icon(Icons.casino_outlined), selectedIcon: Icon(Icons.casino, color: Colors.black), label: 'الألعاب'),
           NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person, color: Colors.black), label: 'حسابي'),
         ],
       ),
       body: loading
           ? const Center(child: CircularProgressIndicator())
-          : [_rooms(), _soon('الهدايا الجاهزة جوه الغرف. الصفحة دي'), _soon('الألعاب'), _account()][tab],
+          : [_rooms(), const MessagesTab(), _soon('الألعاب'), _account()][tab],
     );
   }
 }

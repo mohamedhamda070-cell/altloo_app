@@ -445,6 +445,9 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
   DateTime? birth;
   String myCode = '', msg = '';
   bool invited = false;
+  String? avatar;
+  bool noTrace = false;
+  int vipLv = 0;
 
   @override
   void initState() {
@@ -459,13 +462,16 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       return;
     }
     try {
-      final p = await _c.from('profiles').select('display_name,gender,birth_date,invite_code,invited_by').eq('id', _c.auth.currentUser!.id).single();
+      final p = await _c.from('profiles').select('display_name,gender,birth_date,invite_code,invited_by,avatar_url,no_trace,vip_level').eq('id', _c.auth.currentUser!.id).single();
       setState(() {
         name.text = p['display_name'] ?? '';
         gender = p['gender'];
         birth = p['birth_date'] == null ? null : DateTime.tryParse(p['birth_date']);
         myCode = p['invite_code'] ?? '';
         invited = p['invited_by'] != null;
+        avatar = p['avatar_url'];
+        noTrace = p['no_trace'] == true;
+        vipLv = (p['vip_level'] as num).toInt();
       });
     } catch (_) {}
   }
@@ -477,6 +483,25 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       setState(() => msg = 'اتحفظ ✅');
     } catch (_) {
       setState(() => msg = 'حصل خطأ. جرب تاني.');
+    }
+  }
+
+  Future<void> _pickAvatar() async {
+    if (demo) return;
+    final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 512, imageQuality: 80);
+    if (x == null) return;
+    try {
+      final bytes = await x.readAsBytes();
+      final path = '${_c.auth.currentUser!.id}/${DateTime.now().millisecondsSinceEpoch}.jpg';
+      await _c.storage.from('avatars').uploadBinary(path, bytes, fileOptions: const FileOptions(contentType: 'image/jpeg'));
+      final url = _c.storage.from('avatars').getPublicUrl(path);
+      await _c.from('profiles').update({'avatar_url': url}).eq('id', _c.auth.currentUser!.id);
+      setState(() {
+        avatar = url;
+        msg = 'اتغيرت الصورة ✅';
+      });
+    } catch (_) {
+      setState(() => msg = 'مقدرناش نرفع الصورة');
     }
   }
 
@@ -497,6 +522,16 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     return _rtl(Scaffold(
       appBar: AppBar(title: const Text('تعديل الملف الشخصي')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
+        Center(
+          child: GestureDetector(
+            onTap: _pickAvatar,
+            child: Stack(children: [
+              CircleAvatar(radius: 48, backgroundColor: gold, backgroundImage: avatar != null && avatar!.isNotEmpty ? NetworkImage(avatar!) : null, child: avatar != null && avatar!.isNotEmpty ? null : const Icon(Icons.person, size: 50, color: Colors.black)),
+              const Positioned(bottom: 0, left: 0, child: CircleAvatar(radius: 15, backgroundColor: Colors.black87, child: Icon(Icons.camera_alt, size: 16, color: gold))),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 12),
         TextField(controller: name, maxLength: 30, decoration: const InputDecoration(labelText: 'الاسم')),
         const SizedBox(height: 8),
         const Text('النوع'),
@@ -516,6 +551,19 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
         const SizedBox(height: 12),
         FilledButton(style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black, minimumSize: const Size.fromHeight(48)), onPressed: _save, child: const Text('حفظ')),
         if (msg.isNotEmpty) Padding(padding: const EdgeInsets.all(10), child: Text(msg, textAlign: TextAlign.center, style: const TextStyle(color: gold))),
+        SwitchListTile(
+          value: noTrace,
+          onChanged: vipLv >= 3
+              ? (v) async {
+                  try {
+                    await _c.rpc('set_no_trace', params: {'p_on': v});
+                    setState(() => noTrace = v);
+                  } catch (_) {}
+                }
+              : null,
+          title: const Text('زيارة بدون أثر (VIP3)'),
+          subtitle: const Text('تدخل الغرفة من غير رسالة ترحيب'),
+        ),
         const Divider(height: 36),
         const Text('كود الدعوة بتاعك', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
         Container(margin: const EdgeInsets.only(top: 8), padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(12)), child: Center(child: SelectableText(myCode, style: const TextStyle(fontSize: 28, letterSpacing: 4, fontWeight: FontWeight.bold)))),

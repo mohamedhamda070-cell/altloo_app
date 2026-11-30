@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'banners.dart';
 import 'dlog.dart';
+import 'dm.dart';
 import 'gifts.dart';
 import 'main.dart' show demo, demoGifts, gold, livekitUrl, buildTag;
 import 'vipframe.dart';
@@ -123,6 +124,11 @@ class _RoomScreenState extends State<RoomScreen> {
       room.addListener(_refresh);
       final l = room.createListener();
       l.on<lk.RoomDisconnectedEvent>((e) => dlog('room: disconnected ${e.reason}'));
+      l.on<lk.RoomReconnectingEvent>((e) => dlog('room: reconnecting'));
+      l.on<lk.RoomReconnectedEvent>((e) => dlog('room: reconnected'));
+      l.on<lk.LocalTrackPublishedEvent>((e) => dlog('room: my track published ${e.publication.kind}'));
+      l.on<lk.TrackSubscribedEvent>((e) => dlog('room: subscribed to ${e.participant.identity} ${e.track.kind}'));
+      l.on<lk.ParticipantConnectedEvent>((e) => dlog('room: joined ${e.participant.identity}'));
       await dlog('room: connecting');
       await room.connect(livekitUrl, data['token'] as String).timeout(const Duration(seconds: 25));
       await dlog('room: connected');
@@ -397,6 +403,15 @@ class _RoomScreenState extends State<RoomScreen> {
                 onTap: () {
                   Navigator.pop(ctx);
                   _gifts(only: [GiftTarget(s.id, nm)]);
+                },
+              ),
+            if (!s.isMe)
+              ListTile(
+                leading: const Icon(Icons.chat, color: gold),
+                title: const Text('رسالة خاصة'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  openDm(context, int.parse(s.id), nm);
                 },
               ),
             if (_host && !s.isMe)
