@@ -792,6 +792,7 @@ class _RoomScreenState extends State<RoomScreen> {
       child: Column(children: [
         VipAvatar(name: s.name, url: pr['avatar_url'] as String?, level: lv, size: 70, speaking: s.speaking),
         Text(s.isMe ? '${s.name} (أنت)' : s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
+        if (s.speaking) const Padding(padding: EdgeInsets.only(top: 2), child: SpeakingBars()),
         RoleBadge(s.id, size: 9),
         Container(
           margin: const EdgeInsets.only(top: 2),

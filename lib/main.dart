@@ -634,7 +634,11 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         title: const Text('altloo Eg', style: TextStyle(fontWeight: FontWeight.bold)),
         centerTitle: true,
-        actions: const [NotifBell(), UpdateBell()],
+        actions: [
+          if (tab == 4) IconButton(icon: const Icon(Icons.settings, color: gold), tooltip: 'الإعدادات', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()))),
+          const NotifBell(),
+          const UpdateBell(),
+        ],
       ),
       floatingActionButton: tab == 0
           ? FloatingActionButton.extended(
