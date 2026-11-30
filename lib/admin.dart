@@ -282,7 +282,7 @@ class _UsersAdminScreenState extends State<UsersAdminScreen> {
   Widget build(BuildContext context) {
     final list = users.where((u) => q.isEmpty || '${u['display_name']} ${u['public_id']}'.contains(q)).toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('إدارة المستخدمين')),
+      appBar: AppBar(title: const Text('إدارة المستخدمين'), actions: [IconButton(icon: const Icon(Icons.how_to_reg, color: gold), tooltip: 'الداخلين للتطبيق', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RecentUsersScreen())))]),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         TextField(
           onChanged: (v) => setState(() => q = v.trim()),
@@ -404,6 +404,72 @@ class AboutScreen extends StatelessWidget {
         SizedBox(height: 14),
         Text('الألعاب في التطبيق ألعاب مهارة فقط ومجانية.', style: TextStyle(color: Colors.white70)),
       ]),
+    );
+  }
+}
+
+
+/// Who joined the app lately (Google sign-up is open, so the owner just watches this list).
+class RecentUsersScreen extends StatefulWidget {
+  const RecentUsersScreen({super.key});
+  @override
+  State<RecentUsersScreen> createState() => _RecentUsersScreenState();
+}
+
+class _RecentUsersScreenState extends State<RecentUsersScreen> {
+  List<Map> rows = [];
+  bool loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (demo) {
+      setState(() {
+        loading = false;
+        rows = [
+          {'public_id': 50000061, 'display_name': 'سارة', 'email': 'sara@example.com', 'joined': '2026-11-30T15:10:00Z', 'last_seen': '2026-11-30T16:02:00Z', 'banned': false},
+          {'public_id': 50000060, 'display_name': 'أحمد', 'email': 'ahmed@example.com', 'joined': '2026-11-29T12:00:00Z', 'last_seen': '2026-11-30T09:30:00Z', 'banned': false},
+        ];
+      });
+      return;
+    }
+    try {
+      final r = await Supabase.instance.client.rpc('admin_recent_users', params: {'p_limit': 200}) as List;
+      rows = [for (final x in r) Map.from(x)];
+    } catch (_) {}
+    if (mounted) setState(() => loading = false);
+  }
+
+  String _d(dynamic v) {
+    final t = DateTime.tryParse('$v')?.toLocal();
+    if (t == null) return '-';
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${t.year}-${two(t.month)}-${two(t.day)} ${two(t.hour)}:${two(t.minute)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        appBar: AppBar(title: Text('الداخلين للتطبيق (${rows.length})')),
+        body: loading
+            ? const Center(child: CircularProgressIndicator())
+            : ListView(children: [
+                for (final r in rows)
+                  ListTile(
+                    leading: const Icon(Icons.person, color: gold),
+                    title: Text('${r['display_name']}  •  ID ${r['public_id']}'),
+                    subtitle: Text('${r['email']}\nدخل: ${_d(r['joined'])}   آخر دخول: ${_d(r['last_seen'])}'),
+                    isThreeLine: true,
+                    trailing: r['banned'] == true ? const Icon(Icons.block, color: Colors.redAccent) : null,
+                  ),
+              ]),
+      ),
     );
   }
 }
