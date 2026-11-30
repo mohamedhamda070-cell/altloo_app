@@ -96,7 +96,7 @@ class _IdChipState extends State<IdChip> with SingleTickerProviderStateMixin {
     final publicId = widget.publicId;
     final legend = const ['legend', 'agent', 'host_agent', 'host'].contains(Badges.of(publicId));
     final pretty = isPrettyId(publicId);
-    final animate = pretty || widget.vip > 0;
+    final animate = pretty;
     return Row(mainAxisSize: MainAxisSize.min, children: [
       Container(
         padding: const EdgeInsetsDirectional.fromSTEB(4, 3, 8, 3),
