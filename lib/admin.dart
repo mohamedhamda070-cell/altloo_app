@@ -75,6 +75,40 @@ class _UsersAdminScreenState extends State<UsersAdminScreen> {
     await _rpc('admin_adjust_coins', {'p_public_id': u['public_id'], 'p_delta': n, 'p_note': 'من لوحة التحكم'});
   }
 
+  Future<void> _newId(Map u) async {
+    final ctl = TextEditingController();
+    final v = await showDialog<String>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text('ID مميز لـ ${u['display_name']}'),
+        content: TextField(
+          controller: ctl,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(hintText: 'مثال: 8888'),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(context, ctl.text.trim()), child: const Text('تغيير'))],
+      ),
+    );
+    final n = int.tryParse(v ?? '');
+    if (n == null || demo) return;
+    await _rpc('admin_set_public_id', {'p_public_id': u['public_id'], 'p_new': n});
+  }
+
+  Future<void> _pro(Map u) async {
+    final lv = await showDialog<int>(
+      context: context,
+      builder: (_) => SimpleDialog(
+        title: Text('مستوى Pro لـ ${u['display_name']}'),
+        children: [
+          for (final e in const {0: 'إلغاء Pro (0)', 1: 'فضي (1)', 3: 'ذهبي (3)', 5: 'بلاتيني (5)', 7: 'ماسي (7)'}.entries)
+            SimpleDialogOption(onPressed: () => Navigator.pop(context, e.key), child: Text(e.value, style: const TextStyle(fontSize: 17))),
+        ],
+      ),
+    );
+    if (lv == null || demo) return;
+    await _rpc('admin_update_profile', {'p_public_id': u['public_id'], 'p_vip': lv});
+  }
+
   void _open(Map u) {
     final owner = u['role'] == 'owner';
     showModalBottomSheet(
@@ -94,6 +128,23 @@ class _UsersAdminScreenState extends State<UsersAdminScreen> {
                 _coins(u);
               },
             ),
+            ListTile(
+              leading: const Icon(Icons.workspace_premium, color: gold),
+              title: const Text('تفعيل Pro / VIP'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _pro(u);
+              },
+            ),
+            if (!owner)
+              ListTile(
+                leading: const Icon(Icons.tag, color: gold),
+                title: const Text('ID مميز'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _newId(u);
+                },
+              ),
             if (!owner)
               ListTile(
                 leading: Icon(u['banned'] == true ? Icons.lock_open : Icons.block, color: gold),
@@ -222,6 +273,27 @@ class _RoomsAdminScreenState extends State<RoomsAdminScreen> {
               trailing: TextButton(onPressed: () => _toggle(r), child: Text(r['active'] == true ? 'اقفل' : 'افتح')),
             ),
           ),
+      ]),
+    );
+  }
+}
+
+class AboutScreen extends StatelessWidget {
+  const AboutScreen({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('عن التطبيق')),
+      body: ListView(padding: const EdgeInsets.all(20), children: const [
+        Center(child: Icon(Icons.mic_external_on, color: gold, size: 70)),
+        SizedBox(height: 12),
+        Center(child: Text('altloo Eg', style: TextStyle(color: gold, fontSize: 28, fontWeight: FontWeight.bold))),
+        SizedBox(height: 18),
+        Text('تطبيق غرف صوتية عربي: تكلم مع أصحابك، ابعت هدايا، وخصص مدخلك من المتجر.', style: TextStyle(fontSize: 16, height: 1.6)),
+        SizedBox(height: 14),
+        Text('الدعم والشحن: 01158673713', style: TextStyle(color: gold, fontSize: 16)),
+        SizedBox(height: 14),
+        Text('الألعاب في التطبيق ألعاب مهارة فقط ومجانية.', style: TextStyle(color: Colors.white70)),
       ]),
     );
   }

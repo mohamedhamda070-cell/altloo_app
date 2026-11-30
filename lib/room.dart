@@ -150,6 +150,9 @@ class _RoomScreenState extends State<RoomScreen> {
       try {
         await c.rpc('post_join', params: {'p_room': widget.roomId});
       } catch (_) {}
+      try {
+        await c.rpc('notify_room_enter', params: {'p_room': widget.roomId});
+      } catch (_) {}
     } catch (e) {
       final t = e.toString();
       await dlog('room: connect error $t');

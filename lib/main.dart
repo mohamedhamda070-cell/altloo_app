@@ -6,6 +6,7 @@ import 'dart:ui' show PlatformDispatcher;
 
 import 'admin.dart';
 import 'dlog.dart';
+import 'games.dart';
 import 'dm.dart';
 import 'social.dart';
 import 'store.dart';
@@ -23,7 +24,7 @@ const card = Color(0xFF24170B);
 const gold = Color(0xFFE8B84A);
 const redBanner = Color(0xFF8A2222);
 const livekitUrl = 'wss://altloo-carlax43.livekit.cloud';
-const buildTag = 'b14';
+const buildTag = 'b15';
 const buildNum = int.fromEnvironment('BUILD_NUM', defaultValue: 0);
 const demo = bool.fromEnvironment('DEMO');
 const demoSignedIn = bool.fromEnvironment('DEMO_IN');
@@ -307,24 +308,57 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _create() async {
     final ctl = TextEditingController();
-    final n = await showDialog<String>(
+    int seats = 8;
+    XFile? cover;
+    final ok = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('غرفة جديدة'),
-        content: TextField(
-            controller: ctl,
-            autofocus: true,
-            decoration: const InputDecoration(hintText: 'اسم الغرفة')),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context, ctl.text.trim()),
-              child: const Text('إنشاء')),
-        ],
+      builder: (_) => StatefulBuilder(
+        builder: (ctx, set) => AlertDialog(
+          title: const Text('غرفة جديدة'),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            TextField(controller: ctl, autofocus: true, decoration: const InputDecoration(hintText: 'اسم الغرفة')),
+            const SizedBox(height: 16),
+            const Text('عدد المقاعد'),
+            const SizedBox(height: 6),
+            Wrap(spacing: 8, children: [
+              for (final n in const [8, 12, 16])
+                ChoiceChip(label: Text('$n'), selected: seats == n, selectedColor: gold, labelStyle: TextStyle(color: seats == n ? Colors.black : Colors.white), onSelected: (_) => set(() => seats = n)),
+            ]),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () async {
+                final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 800, imageQuality: 80);
+                if (x != null) set(() => cover = x);
+              },
+              icon: const Icon(Icons.image, color: gold),
+              label: Text(cover == null ? 'صورة الغرفة (اختياري)' : 'تم اختيار صورة ✅'),
+            ),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+            TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('إنشاء')),
+          ],
+        ),
       ),
     );
-    if (n == null || n.isEmpty || demo) return;
+    final n = ctl.text.trim();
+    if (ok != true || n.isEmpty || demo) return;
     final c = Supabase.instance.client;
-    await c.from('rooms').insert({'owner_id': c.auth.currentUser!.id, 'name': n});
+    try {
+      final row = await c.from('rooms').insert({'owner_id': c.auth.currentUser!.id, 'name': n, 'seats': seats}).select('id').single();
+      if (cover != null) {
+        try {
+          final path = '${c.auth.currentUser!.id}/room_${DateTime.now().millisecondsSinceEpoch}.jpg';
+          await c.storage.from('avatars').uploadBinary(path, await cover!.readAsBytes(), fileOptions: const FileOptions(contentType: 'image/jpeg'));
+          await c.from('rooms').update({'cover_url': c.storage.from('avatars').getPublicUrl(path)}).eq('id', row['id']);
+        } catch (_) {}
+      }
+    } catch (e) {
+      if (mounted) {
+        final s = e.toString();
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.contains('one active room') ? 'عندك غرفة مفتوحة بالفعل. اقفلها الأول أو ادخلها.' : 'مقدرناش نفتح الغرفة')));
+      }
+    }
     _load();
   }
 
@@ -517,6 +551,14 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 8),
           ListTile(
             tileColor: card,
+            leading: const Icon(Icons.info_outline, color: gold),
+            title: const Text('عن التطبيق'),
+            trailing: const Icon(Icons.chevron_left),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutScreen())),
+          ),
+          const SizedBox(height: 8),
+          ListTile(
+            tileColor: card,
             leading: const Icon(Icons.image, color: gold),
             title: const Text('البانرات'),
             trailing: const Icon(Icons.chevron_left),
@@ -596,13 +638,14 @@ class _HomeScreenState extends State<HomeScreen> {
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home, color: Colors.black), label: 'الغرف'),
           NavigationDestination(icon: Icon(Icons.storefront_outlined), selectedIcon: Icon(Icons.storefront, color: Colors.black), label: 'المتجر'),
+          NavigationDestination(icon: Icon(Icons.sports_esports_outlined), selectedIcon: Icon(Icons.sports_esports, color: Colors.black), label: 'ألعاب'),
           NavigationDestination(icon: Icon(Icons.chat_bubble_outline), selectedIcon: Icon(Icons.chat_bubble, color: Colors.black), label: 'الرسائل'),
           NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person, color: Colors.black), label: 'حسابي'),
         ],
       ),
       body: loading
           ? const Center(child: CircularProgressIndicator())
-          : [_rooms(), const StoreScreen(), const MessagesTab(), _account()][tab],
+          : [_rooms(), const StoreScreen(), const GamesScreen(), const MessagesTab(), _account()][tab],
     );
   }
 }

@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'dm.dart';
+import 'room.dart' show RoomScreen;
 import 'gifts.dart' show giftEmoji;
 import 'main.dart' show demo, gold, card, bg, buildTag;
 import 'room.dart' show rankName, rankColor;
@@ -326,12 +327,24 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   for (final n in items)
                     ListTile(
                       tileColor: n['read'] == true ? null : gold.withOpacity(.08),
-                      leading: Icon(n['kind'] == 'room' ? Icons.mic : Icons.person_add, color: gold),
+                      leading: Icon(n['kind'] == 'room' ? Icons.mic : n['kind'] == 'dm' ? Icons.chat_bubble : Icons.person_add, color: gold),
                       title: Text('${n['text']}'),
                       onTap: () {
                         final pl = n['payload'];
                         if (n['kind'] == 'follow' && pl is Map && pl['from'] != null) openProfile(context, (pl['from'] as num).toInt());
-                        if (n['kind'] == 'room') Navigator.pop(context);
+                        if (n['kind'] == 'dm' && pl is Map && pl['from'] != null) {
+                          Navigator.push(context, MaterialPageRoute(builder: (_) => DmScreen(publicId: (pl['from'] as num).toInt(), name: 'رسالة')));
+                        }
+                        if (n['kind'] == 'room' && pl is Map && pl['room'] != null && !demo) {
+                          () async {
+                            try {
+                              final r = await _c.from('rooms').select('id,name,seats').eq('id', pl['room']).eq('active', true).maybeSingle();
+                              if (r != null && context.mounted) {
+                                Navigator.push(context, MaterialPageRoute(builder: (_) => RoomScreen(roomId: r['id'], name: r['name'], seats: (r['seats'] as num).toInt())));
+                              }
+                            } catch (_) {}
+                          }();
+                        }
                       },
                     ),
                 ]),
