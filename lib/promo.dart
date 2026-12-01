@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'prettyid.dart';
 import 'main.dart' show gold, demo;
 import 'wallet.dart';
 
@@ -86,17 +87,7 @@ class _PromoPopupState extends State<_PromoPopup> {
           if (c[4] == 'recharge') {
             Navigator.push(context, MaterialPageRoute(builder: (_) => const RechargeScreen()));
           } else {
-            showDialog(
-              context: context,
-              builder: (_) => Directionality(
-                textDirection: TextDirection.rtl,
-                child: AlertDialog(
-                  title: const Text('ID مميز'),
-                  content: const Text('عايز رقم مميز؟ ابعت طلب من شاشة الشحن وفريق الإدارة هيتواصل معاك.'),
-                  actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('تمام'))],
-                ),
-              ),
-            );
+            Navigator.push(context, MaterialPageRoute(builder: (_) => const PrettyIdsScreen()));
           }
         },
         child: Container(

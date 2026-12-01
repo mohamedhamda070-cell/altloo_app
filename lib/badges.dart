@@ -35,6 +35,12 @@ class Badges {
       }
       _at = DateTime.now();
     } catch (_) {}
+    try {
+      final sp = await Supabase.instance.client.rpc('get_special_ids') as List;
+      specialIds
+        ..clear()
+        ..addAll([for (final x in sp) (x as num).toInt()]);
+    } catch (_) {}
   }
 
   static String? of(Object? id) => _m['$id'];
@@ -66,9 +72,12 @@ class RoleBadge extends StatelessWidget {
 
 /// Ornate "ID" chip: red shield with ID, the number in shifting colors, and the title tag next to it.
 /// Only pretty IDs (short, repeated or sequential digits) and VIP subscribers get the shifting colors.
+final Set<int> specialIds = {};
+
 bool isPrettyId(int id) {
   final d = '$id';
-  if (d.length <= 5) return true;
+  if (specialIds.contains(id)) return true;
+  if (d.length <= 4) return true;
   if (RegExp(r'^(\d)\1+$').hasMatch(d)) return true;
   if (RegExp(r'(\d)\1{3,}').hasMatch(d)) return true;
   if ('0123456789'.contains(d) || '9876543210'.contains(d)) return true;
