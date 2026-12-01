@@ -88,6 +88,12 @@ class _GiftSheetState extends State<GiftSheet> {
           Gift('j', 'بخور ومسك', 'hot', 10000, 'mabkhara', false, false),
           Gift('k', 'تاج النخبة', 'hot', 20000, 'crown', false, false),
           Gift('l', 'طاووس دهبي', 'hot', 45000, 'peacock', false, false),
+          (Gift('cola', 'كولا V7', 'special', 50, 'img', false, false)..image = 'https://github.com/mohamedhamda070-cell/altloo_app/releases/download/gifts/ig_cola.png'),
+          (Gift('koshary', 'كشري', 'special', 2000, 'img', false, false)..image = 'https://github.com/mohamedhamda070-cell/altloo_app/releases/download/gifts/ig_koshary.png'),
+          (Gift('dess_cup', 'معشوقة الجماهير', 'special', 50, 'img', false, false)..image = 'https://github.com/mohamedhamda070-cell/altloo_app/releases/download/gifts/ig_dess_cup.png'),
+          (Gift('mosque2', 'الجامع الذهبي', 'special', 100, 'img', false, false)..image = 'https://github.com/mohamedhamda070-cell/altloo_app/releases/download/gifts/ig_mosque2.png'),
+          (Gift('dess_mango', 'نفر حلو مانجو', 'special', 50, 'img', false, false)..image = 'https://github.com/mohamedhamda070-cell/altloo_app/releases/download/gifts/ig_dess_mango.png'),
+          (Gift('pink', 'بينك ليمونيد', 'special', 50, 'img', false, false)..image = 'https://github.com/mohamedhamda070-cell/altloo_app/releases/download/gifts/ig_pink.png'),
         ];
         sel = gifts[3];
       });

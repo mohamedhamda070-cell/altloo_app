@@ -98,13 +98,21 @@ class _ImageGiftSectionState extends State<ImageGiftSection> {
   final price = TextEditingController(text: '1000');
   Uint8List? png;
   bool busy = false;
+  bool lucky = false;
   String msg = '';
   List<Map> items = [];
 
   @override
   void initState() {
     super.initState();
-    if (!demo) _load();
+    if (!demo) {
+      _load();
+    } else {
+      items = [
+        for (final e in [['cola', 'كولا V7', 50], ['koshary', 'كشري', 2000], ['mosque2', 'الجامع الذهبي', 100]])
+          {'id': e[0], 'name_ar': e[1], 'price_coins': e[2], 'image_url': 'https://github.com/mohamedhamda070-cell/altloo_app/releases/download/gifts/ig_${e[0]}.png'}
+      ];
+    }
   }
 
   Future<void> _load() async {
@@ -152,7 +160,7 @@ class _ImageGiftSectionState extends State<ImageGiftSection> {
       final path = '${_c.auth.currentUser!.id}/${DateTime.now().millisecondsSinceEpoch}.png';
       await _c.storage.from('giftraw').uploadBinary(path, png!, fileOptions: const FileOptions(contentType: 'image/png'));
       final url = _c.storage.from('giftraw').getPublicUrl(path);
-      await _c.rpc('admin_add_image_gift', params: {'p_name': n, 'p_price': p, 'p_url': url});
+      await _c.rpc('admin_add_image_gift', params: {'p_name': n, 'p_price': p, 'p_url': url, 'p_lucky': lucky});
       name.clear();
       setState(() {
         png = null;
@@ -179,7 +187,7 @@ class _ImageGiftSectionState extends State<ImageGiftSection> {
   @override
   Widget build(BuildContext context) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('هدية صورة', style: TextStyle(color: gold, fontSize: 18, fontWeight: FontWeight.bold)),
+      const Text('صور هدية مخصصة', style: TextStyle(color: gold, fontSize: 18, fontWeight: FontWeight.bold)),
       const SizedBox(height: 6),
       const Text('ارفع صورة بخلفية بيضا. بنشيل الأبيض لوحده وتظهر زي باقي الهدايا بالظبط.', style: TextStyle(color: Colors.white70)),
       const SizedBox(height: 10),
@@ -198,7 +206,8 @@ class _ImageGiftSectionState extends State<ImageGiftSection> {
       TextField(controller: name, decoration: const InputDecoration(labelText: 'اسم الهدية')),
       const SizedBox(height: 10),
       TextField(controller: price, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'السعر بالكوينز')),
-      const SizedBox(height: 12),
+      SwitchListTile(contentPadding: EdgeInsets.zero, activeColor: gold, title: const Text('هدية حظ (مضاعفة)'), subtitle: const Text('لو مقفولة تبقى هدية ثابتة'), value: lucky, onChanged: (v) => setState(() => lucky = v)),
+      const SizedBox(height: 6),
       FilledButton(
         style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 14)),
         onPressed: busy ? null : _upload,

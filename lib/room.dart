@@ -92,7 +92,7 @@ class _RoomScreenState extends State<RoomScreen> {
     Badges.load().then((_) { if (mounted) setState(() {}); });
     if (demo) {
       _loadDemo();
-      if (demoGifts) WidgetsBinding.instance.addPostFrameCallback((_) => _gifts());
+      if (demoGifts || Uri.base.queryParameters['gifts'] == '1') WidgetsBinding.instance.addPostFrameCallback((_) => _gifts());
       if (const bool.fromEnvironment('DEMO_PIN')) WidgetsBinding.instance.addPostFrameCallback((_) => _askPin('الغرفة دي مقفولة. اكتب الباسورد'));
     } else {
       _connect();
