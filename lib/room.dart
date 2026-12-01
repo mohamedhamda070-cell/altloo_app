@@ -96,6 +96,7 @@ class _RoomScreenState extends State<RoomScreen> {
       _loadDemo();
       if (demoGifts || Uri.base.queryParameters['gifts'] == '1') WidgetsBinding.instance.addPostFrameCallback((_) => _gifts());
       final inv = Uri.base.queryParameters['inv'];
+      if (inv == 'slot') { _micOn = true; WidgetsBinding.instance.addPostFrameCallback((_) => _slotTap(11)); }
       if (inv == 'sheet') WidgetsBinding.instance.addPostFrameCallback((_) => _inviteSheet(2));
       if (inv == 'prompt') WidgetsBinding.instance.addPostFrameCallback((_) => _inviteReceived({'name': 'سهرة الشلة', 'payload': {'idx': 2}}));
       if (const bool.fromEnvironment('DEMO_PIN')) WidgetsBinding.instance.addPostFrameCallback((_) => _askPin('الغرفة دي مقفولة. اكتب الباسورد'));

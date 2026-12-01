@@ -12,6 +12,7 @@ import 'customgift.dart';
 import 'prettyid.dart';
 import 'userbadges.dart';
 import 'ranking.dart';
+import 'dailycoins.dart';
 import 'roomsettings.dart';
 import 'announce.dart';
 import 'dm.dart';
@@ -35,7 +36,7 @@ const card = Color(0xFF24170B);
 const gold = Color(0xFFE8B84A);
 const redBanner = Color(0xFF8A2222);
 const livekitUrl = 'wss://altloo-carlax43.livekit.cloud';
-const buildTag = 'b37';
+const buildTag = 'b38';
 const buildNum = int.fromEnvironment('BUILD_NUM', defaultValue: 0);
 const demo = bool.fromEnvironment('DEMO');
 const demoSignedIn = bool.fromEnvironment('DEMO_IN');
@@ -145,6 +146,7 @@ class Gate extends StatelessWidget {
     if (demo && demoPage == 'prettyadmin') return const PrettyAdminScreen();
     if (demo && demoPage == 'rank') return const RankingPanel(kind: 'wealth');
     if (demo && demoPage == 'roomsettings') return const RoomSettingsScreen(roomId: 'demo');
+    if (demo && demoPage == 'dailycoins') return const DailyCoinsScreen();
     if (demo && demoPage == 'badges') return const BadgeDemoPage();
     if (demo && demoPage == 'inbox') return const Scaffold(body: SafeArea(child: MessagesTab()));
     if (demo && demoPage == 'announceadmin') return const AnnounceAdminScreen();
@@ -593,6 +595,14 @@ class _HomeScreenState extends State<HomeScreen> {
             title: const Text('هدايا مخصصة (صور وفيديو)'),
             trailing: const Icon(Icons.chevron_left),
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomGiftsScreen())),
+          ),
+          const SizedBox(height: 8),
+          ListTile(
+            tileColor: card,
+            leading: const Icon(Icons.monetization_on, color: gold),
+            title: const Text('الكوينز اليومية للمستخدمين'),
+            trailing: const Icon(Icons.chevron_left),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DailyCoinsScreen())),
           ),
           const SizedBox(height: 8),
           ListTile(
