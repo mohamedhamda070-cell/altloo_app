@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'announce.dart';
 import 'main.dart' show demo, gold, card;
 import 'vipframe.dart';
 
@@ -94,9 +95,9 @@ class _MessagesTabState extends State<MessagesTab> {
       floatingActionButton: FloatingActionButton(backgroundColor: gold, foregroundColor: Colors.black, onPressed: _byId, child: const Icon(Icons.edit)),
       body: loading
           ? const Center(child: CircularProgressIndicator())
-          : convs.isEmpty
-              ? const Center(child: Text('مفيش رسائل لسه. اضغط على القلم عشان تبعت لواحد.', style: TextStyle(color: Colors.white70)))
-              : ListView(children: [
+          : ListView(children: [
+                  const InboxHeader(),
+                  if (convs.isEmpty) const Padding(padding: EdgeInsets.all(40), child: Center(child: Text('مفيش رسائل لسه. اضغط على القلم عشان تبعت لواحد.', style: TextStyle(color: Colors.white70)))),
                   for (final c in convs)
                     ListTile(
                       leading: VipAvatar(name: '${c['name']}', url: c['avatar'] as String?, level: ((c['vip'] ?? 0) as num).toInt(), size: 52),

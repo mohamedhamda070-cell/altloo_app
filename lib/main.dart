@@ -10,6 +10,8 @@ import 'games.dart';
 import 'platformer.dart';
 import 'customgift.dart';
 import 'prettyid.dart';
+import 'ranking.dart';
+import 'announce.dart';
 import 'dm.dart';
 import 'social.dart';
 import 'store.dart';
@@ -31,7 +33,7 @@ const card = Color(0xFF24170B);
 const gold = Color(0xFFE8B84A);
 const redBanner = Color(0xFF8A2222);
 const livekitUrl = 'wss://altloo-carlax43.livekit.cloud';
-const buildTag = 'b33';
+const buildTag = 'b34';
 const buildNum = int.fromEnvironment('BUILD_NUM', defaultValue: 0);
 const demo = bool.fromEnvironment('DEMO');
 const demoSignedIn = bool.fromEnvironment('DEMO_IN');
@@ -139,6 +141,9 @@ class Gate extends StatelessWidget {
     if (demo && demoPage == 'customgift') return const CustomGiftsScreen();
     if (demo && demoPage == 'pretty') return const PrettyIdsScreen();
     if (demo && demoPage == 'prettyadmin') return const PrettyAdminScreen();
+    if (demo && demoPage == 'rank') return const RankingPanel(kind: 'wealth');
+    if (demo && demoPage == 'inbox') return const Scaffold(body: SafeArea(child: MessagesTab()));
+    if (demo && demoPage == 'announceadmin') return const AnnounceAdminScreen();
     if (demo && demoPage == 'vip') return const VipScreen();
     if (demo && demoPage == 'recharge') return const RechargeScreen();
     if (demo && demoPage == 'agents') return const AgentsScreen();
@@ -588,6 +593,14 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 8),
           ListTile(
             tileColor: card,
+            leading: const Icon(Icons.campaign, color: gold),
+            title: const Text('إرسال إشعار / إعلان للكل'),
+            trailing: const Icon(Icons.chevron_left),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AnnounceAdminScreen())),
+          ),
+          const SizedBox(height: 8),
+          ListTile(
+            tileColor: card,
             leading: const Icon(Icons.tag, color: gold),
             title: const Text('الأرقام المميزة (إضافة وطلبات)'),
             trailing: const Icon(Icons.chevron_left),
@@ -630,6 +643,7 @@ class _HomeScreenState extends State<HomeScreen> {
         onRefresh: _load,
         child: ListView(padding: const EdgeInsets.all(16), children: [
           _banner(),
+          const RankingCards(),
           Row(children: [
             if (isOwner || demo) Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
