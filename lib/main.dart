@@ -31,7 +31,7 @@ const card = Color(0xFF24170B);
 const gold = Color(0xFFE8B84A);
 const redBanner = Color(0xFF8A2222);
 const livekitUrl = 'wss://altloo-carlax43.livekit.cloud';
-const buildTag = 'b32';
+const buildTag = 'b33';
 const buildNum = int.fromEnvironment('BUILD_NUM', defaultValue: 0);
 const demo = bool.fromEnvironment('DEMO');
 const demoSignedIn = bool.fromEnvironment('DEMO_IN');
@@ -338,7 +338,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const Text('عدد المقاعد'),
             const SizedBox(height: 6),
             Wrap(spacing: 8, children: [
-              for (final n in const [8, 12, 16])
+              for (final n in const [8, 12, 15, 20])
                 ChoiceChip(label: Text('$n'), selected: seats == n, selectedColor: gold, labelStyle: TextStyle(color: seats == n ? Colors.black : Colors.white), onSelected: (_) => set(() => seats = n)),
             ]),
             const SizedBox(height: 12),

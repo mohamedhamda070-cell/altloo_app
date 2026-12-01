@@ -795,7 +795,7 @@ class _RoomScreenState extends State<RoomScreen> {
     return [
       for (final p in _room?.remoteParticipants.values ?? <lk.RemoteParticipant>[])
         GiftTarget(p.identity, p.name.isEmpty ? p.identity : p.name),
-      if (_admin && _room?.localParticipant != null) GiftTarget(_room!.localParticipant!.identity, 'أنا (تجربة)'),
+      if (_room?.localParticipant != null) GiftTarget(_room!.localParticipant!.identity, 'أنا (هدية لنفسي)'),
     ];
   }
 
