@@ -44,6 +44,10 @@ android {
                 storePassword = ksProps.getProperty("pass")
                 keyAlias = "altloo"
                 keyPassword = ksProps.getProperty("pass")
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+                enableV4Signing = false
             }
         }
     }

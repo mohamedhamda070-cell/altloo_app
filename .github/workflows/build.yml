@@ -26,7 +26,7 @@ jobs:
         run: |
           echo "$KS_B64" | base64 -d > android/app/altloo.jks
           printf 'storeFile=altloo.jks\npass=%s\n' "$KS_PASS" > android/key.properties
-      - run: flutter build apk --release --build-number=${{ github.run_number }} --dart-define=BUILD_NUM=${{ github.run_number }}
+      - run: flutter build apk --release --target-platform android-arm,android-arm64 --build-number=${{ github.run_number }} --dart-define=BUILD_NUM=${{ github.run_number }}
       - uses: actions/upload-artifact@v4
         with:
           name: altloo-apk
