@@ -30,14 +30,14 @@ const card = Color(0xFF24170B);
 const gold = Color(0xFFE8B84A);
 const redBanner = Color(0xFF8A2222);
 const livekitUrl = 'wss://altloo-carlax43.livekit.cloud';
-const buildTag = 'b29';
+const buildTag = 'b30';
 const buildNum = int.fromEnvironment('BUILD_NUM', defaultValue: 0);
 const demo = bool.fromEnvironment('DEMO');
 const demoSignedIn = bool.fromEnvironment('DEMO_IN');
 const demoRoom = bool.fromEnvironment('DEMO_ROOM');
 const demoGifts = bool.fromEnvironment('DEMO_GIFTS');
 const demoMembers = bool.fromEnvironment('DEMO_MEMBERS');
-const demoPage = String.fromEnvironment('DEMO_PAGE');
+final demoPage = Uri.base.queryParameters['page'] ?? const String.fromEnvironment('DEMO_PAGE');
 const demoAdmin = String.fromEnvironment('DEMO_ADMIN');
 
 Future<void> main() async {
@@ -135,6 +135,7 @@ class Gate extends StatelessWidget {
     if (demo && demoAdmin == 'users') return const UsersAdminScreen();
     if (demo && demoAdmin == 'rooms') return const RoomsAdminScreen();
     if (demo && demoMembers) return const MembersScreen();
+    if (demo && demoPage == 'customgift') return const CustomGiftsScreen();
     if (demo && demoPage == 'vip') return const VipScreen();
     if (demo && demoPage == 'recharge') return const RechargeScreen();
     if (demo && demoPage == 'agents') return const AgentsScreen();
@@ -147,7 +148,7 @@ class Gate extends StatelessWidget {
     if (demo && demoPage == 'card') return const ProfileScreen(publicId: 10015);
     if (demo && demoPage == 'payments') return const PaymentsAdminScreen();
     if (demo && demoPage == 'daily') return Builder(builder: (c) { WidgetsBinding.instance.addPostFrameCallback((_) => showDaily(c)); return const Scaffold(); });
-    if (demo && demoRoom) return const RoomScreen(roomId: 'x', name: 'سهرة الشلة', seats: 15);
+    if (demo && (demoRoom || demoPage == 'room')) return const RoomScreen(roomId: 'x', name: 'سهرة الشلة', seats: 15);
     if (demo) return demoSignedIn ? const HomeScreen() : const SignInScreen();
     return StreamBuilder<AuthState>(
       stream: Supabase.instance.client.auth.onAuthStateChange,

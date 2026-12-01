@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'imagegift.dart';
 import 'main.dart' show demo, gold, card;
 
 SupabaseClient get _c => Supabase.instance.client;
@@ -123,6 +124,7 @@ class _CustomGiftsScreenState extends State<CustomGiftsScreen> {
       child: Scaffold(
         appBar: AppBar(title: const Text('هدايا مخصصة')),
         body: ListView(padding: const EdgeInsets.all(16), children: [
+          const ImageGiftSection(),
           const Text('ارفع فيديو بخلفية خضراء (لحد 10 ثواني). بنشيل الأخضر ونحتفظ بالصوت، وتظهر الهدية عند الكل من غير تحديث.', style: TextStyle(color: Colors.white70, height: 1.5)),
           const SizedBox(height: 14),
           OutlinedButton.icon(

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'customgift.dart';
+import 'imagegift.dart';
 import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -87,6 +88,7 @@ class _RoomScreenState extends State<RoomScreen> {
   @override
   void initState() {
     super.initState();
+    loadGiftImages();
     Badges.load().then((_) { if (mounted) setState(() {}); });
     if (demo) {
       _loadDemo();
@@ -351,6 +353,7 @@ class _RoomScreenState extends State<RoomScreen> {
   void _fx(Map e) {
     if (_fxOff) return;
     final p = Map.from(e['payload'] ?? {});
+    if (p['icon'] == 'img' && !giftImg.containsKey('${p['gift_id']}')) loadGiftImages().then((_) { if (mounted) setState(() {}); });
     if (p['icon'] == 'custom' && p['gift_id'] != null) {
       final ck = _fxKey++;
       setState(() => _custom.add({'k': ck, 'g': '${p['gift_id']}'}));
@@ -1317,7 +1320,7 @@ class _GiftFlyer extends StatelessWidget {
               child: Align(
                 alignment: Alignment(0, 0.9 - 1.4 * (1 - y)),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Transform.scale(scale: sc, child: Text(emoji, style: const TextStyle(fontSize: 90, shadows: [Shadow(color: Colors.amber, blurRadius: 40)]))),
+                  Transform.scale(scale: sc, child: giftImg['${p['gift_id']}'] != null && p['icon'] == 'img' ? SizedBox(width: 110, height: 110, child: giftPicture(giftImg['${p['gift_id']}']!, 110)) : Text(emoji, style: const TextStyle(fontSize: 90, shadows: [Shadow(color: Colors.amber, blurRadius: 40)]))),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     decoration: BoxDecoration(color: Colors.black.withOpacity(.65), borderRadius: BorderRadius.circular(22), border: Border.all(color: gold)),

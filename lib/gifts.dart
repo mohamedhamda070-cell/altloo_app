@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'imagegift.dart';
 import 'main.dart' show demo, gold, card;
 
 const _emoji = {
@@ -31,6 +32,7 @@ const _cats = {
 
 class Gift {
   final String id, name, category, icon;
+  String? image;
   final int price;
   final bool lucky, duo;
   Gift(this.id, this.name, this.category, this.price, this.icon, this.lucky, this.duo);
@@ -95,7 +97,7 @@ class _GiftSheetState extends State<GiftSheet> {
     try {
       r = await Supabase.instance.client
           .from('gifts')
-          .select('id,name_ar,category,price_coins,icon,lucky,duo')
+          .select('id,name_ar,category,price_coins,icon,lucky,duo,image_url')
           .eq('active', true)
           .order('sort_order');
     } catch (_) {
@@ -106,8 +108,8 @@ class _GiftSheetState extends State<GiftSheet> {
     setState(() {
       gifts = [
         for (final x in r)
-          Gift(x['id'], x['name_ar'], x['category'], (x['price_coins'] as num).toInt(),
-              x['icon'] ?? '', x['lucky'] == true, x['duo'] == true)
+          (Gift(x['id'], x['name_ar'], x['category'], (x['price_coins'] as num).toInt(),
+              x['icon'] ?? '', x['lucky'] == true, x['duo'] == true)..image = x['image_url'])
       ];
     });
   }
@@ -214,7 +216,7 @@ class _GiftSheetState extends State<GiftSheet> {
                                 border: Border.all(color: sel?.id == g.id ? gold : gold.withOpacity(.2), width: sel?.id == g.id ? 2 : 1),
                               ),
                               child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                Text(g.emoji, style: const TextStyle(fontSize: 30)),
+                                g.image != null ? giftPicture(g.image!, 34) : Text(g.emoji, style: const TextStyle(fontSize: 30)),
                                 const SizedBox(height: 4),
                                 Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
                                 Text(fmt(g.price), style: const TextStyle(fontSize: 11, color: gold)),
