@@ -9,6 +9,7 @@ import 'dm.dart';
 import 'room.dart' show RoomScreen;
 import 'gifts.dart' show giftEmoji;
 import 'badges.dart';
+import 'userbadges.dart';
 import 'main.dart' show demo, gold, card, bg, buildTag;
 import 'room.dart' show rankName, rankColor;
 import 'vipframe.dart';
@@ -36,6 +37,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void initState() {
     super.initState();
     Badges.load().then((_) { if (mounted) setState(() {}); });
+    UserBadges.load().then((_) { if (mounted) setState(() {}); });
     _load();
   }
 
@@ -157,6 +159,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ]),
                   const SizedBox(height: 56),
                   Center(child: Row(mainAxisSize: MainAxisSize.min, children: [Text('${p!['name']}', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)), RoleBadge(widget.publicId, size: 12, skipLegend: true)])),
+                  const SizedBox(height: 8),
+                  Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: BadgeChips(widget.publicId, size: 11)),
                   const SizedBox(height: 6),
                   Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                     IdChip((p!['public_id'] as num).toInt(), vip: ((p!['vip'] ?? 0) as num).toInt()),

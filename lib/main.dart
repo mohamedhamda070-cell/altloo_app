@@ -10,6 +10,7 @@ import 'games.dart';
 import 'platformer.dart';
 import 'customgift.dart';
 import 'prettyid.dart';
+import 'userbadges.dart';
 import 'ranking.dart';
 import 'announce.dart';
 import 'dm.dart';
@@ -142,6 +143,7 @@ class Gate extends StatelessWidget {
     if (demo && demoPage == 'pretty') return const PrettyIdsScreen();
     if (demo && demoPage == 'prettyadmin') return const PrettyAdminScreen();
     if (demo && demoPage == 'rank') return const RankingPanel(kind: 'wealth');
+    if (demo && demoPage == 'badges') return const BadgeDemoPage();
     if (demo && demoPage == 'inbox') return const Scaffold(body: SafeArea(child: MessagesTab()));
     if (demo && demoPage == 'announceadmin') return const AnnounceAdminScreen();
     if (demo && demoPage == 'vip') return const VipScreen();

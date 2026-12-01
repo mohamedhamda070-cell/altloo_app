@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'badges.dart';
+import 'userbadges.dart';
 import 'main.dart' show demo, gold;
 
 String _f(num n) => n.toInt().toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ',');
@@ -263,6 +264,20 @@ class _UsersAdminScreenState extends State<UsersAdminScreen> {
               onTap: () {
                 Navigator.pop(ctx);
                 _badgeChoice(u);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.workspace_premium, color: gold),
+              title: const Text('بادجات الصفحة الشخصية (تعدد)'),
+              subtitle: const Text('سوبر أدمن • الأول أسبوعياً • النجم الصاعد • أفضل ثنائي'),
+              onTap: () {
+                Navigator.pop(ctx);
+                showModalBottomSheet(
+                  context: context,
+                  isScrollControlled: true,
+                  backgroundColor: Colors.transparent,
+                  builder: (_) => SafeArea(child: BadgeAdminBody(publicId: (u['public_id'] as num).toInt(), name: '${u['display_name']}')),
+                );
               },
             ),
             if (iAmOwner)
