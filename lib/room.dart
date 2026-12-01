@@ -95,6 +95,9 @@ class _RoomScreenState extends State<RoomScreen> {
     if (demo) {
       _loadDemo();
       if (demoGifts || Uri.base.queryParameters['gifts'] == '1') WidgetsBinding.instance.addPostFrameCallback((_) => _gifts());
+      final inv = Uri.base.queryParameters['inv'];
+      if (inv == 'sheet') WidgetsBinding.instance.addPostFrameCallback((_) => _inviteSheet(2));
+      if (inv == 'prompt') WidgetsBinding.instance.addPostFrameCallback((_) => _inviteReceived({'name': 'سهرة الشلة', 'payload': {'idx': 2}}));
       if (const bool.fromEnvironment('DEMO_PIN')) WidgetsBinding.instance.addPostFrameCallback((_) => _askPin('الغرفة دي مقفولة. اكتب الباسورد'));
     } else {
       _connect();
@@ -597,6 +600,7 @@ class _RoomScreenState extends State<RoomScreen> {
         people.add(MapEntry(p.identity, p.name.isEmpty ? p.identity : p.name));
       }
     }
+    if (demo) people.addAll([const MapEntry('10015', 'أحمد'), const MapEntry('10021', 'سارة'), const MapEntry('10033', 'منى')]);
     showModalBottomSheet(
       context: context,
       backgroundColor: const Color(0xFF1B1109),
@@ -618,6 +622,45 @@ class _RoomScreenState extends State<RoomScreen> {
                   if (pid != null) _rpc('invite_to_seat', {'p_room': widget.roomId, 'p_idx': idx, 'p_public_id': pid}, 'الدعوة اتبعتت');
                 },
               ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  void _moveSheet(SeatInfo s) {
+    int? from;
+    _dbSeats.forEach((k, v) {
+      if ('${v['public_id']}' == s.id) from = k;
+    });
+    final free = [for (var i = 0; i < widget.seats; i++) if (_dbSeats[i] == null || _dbSeats[i]!['public_id'] == null) i];
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF1B1109),
+      useRootNavigator: true,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: ListView(shrinkWrap: true, children: [
+            ListTile(title: Text('انقل ${s.name} لمايك', style: const TextStyle(color: gold, fontWeight: FontWeight.bold))),
+            if (free.isEmpty || from == null) const ListTile(title: Text('مفيش مايك فاضي', style: TextStyle(color: Colors.white60))),
+            if (from != null)
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final i in free)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: ActionChip(
+                      backgroundColor: gold,
+                      label: Text('${i + 1}', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+                      onPressed: () async {
+                        Navigator.pop(ctx);
+                        if (demo) return;
+                        await _rpc('move_seat', {'p_room': widget.roomId, 'p_from': from, 'p_to': i}, 'اتنقل');
+                        _loadSeats();
+                      },
+                    ),
+                  ),
+              ]),
           ]),
         ),
       ),
@@ -858,6 +901,15 @@ class _RoomScreenState extends State<RoomScreen> {
                 onTap: () {
                   Navigator.pop(ctx);
                   _leaveSeat();
+                },
+              ),
+            if (_host && !s.isMe)
+              ListTile(
+                leading: const Icon(Icons.swap_horiz, color: gold),
+                title: const Text('انقله لمايك فاضي'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _moveSheet(s);
                 },
               ),
             ListTile(
