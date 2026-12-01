@@ -18,6 +18,8 @@ import 'gifts.dart';
 import 'badges.dart';
 import 'main.dart' show demo, demoGifts, gold, livekitUrl, buildTag;
 import 'vipframe.dart';
+import 'roomsettings.dart';
+import 'ranking.dart';
 
 String fmtCoins(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ',');
 
@@ -314,6 +316,10 @@ class _RoomScreenState extends State<RoomScreen> {
             break;
         }
       });
+    }
+    if (e['kind'] == 'effect') {
+      final ef = '${(e['payload'] ?? {})['e']}';
+      _msg('${e['name'] ?? ''} ${ef == 'clap' ? '👏' : ef == 'cheer' ? '🎉' : '😂'}');
     }
     if (e['kind'] == 'invite') {
       final ip = Map.from(e['payload'] ?? {});
@@ -1245,6 +1251,11 @@ class _RoomScreenState extends State<RoomScreen> {
                     _toolTile(Icons.auto_awesome, 'تعطيل المؤثرات', () => both(() => setState(() => _fxOff = !_fxOff)), on: _fxOff),
                     _toolTile(Icons.emoji_events, 'إخفاء جوائز الغرف الأخرى', () => both(() => hidePrizes = !hidePrizes), on: hidePrizes),
                     if (_roomOwner || _appOwner || demo) _toolTile(_roomLocked ? Icons.lock : Icons.lock_open, _roomLocked ? 'افتح الغرفة' : 'قفل بباسورد', () { Navigator.pop(ctx); _lockWithPin(); }, on: _roomLocked),
+                    _toolTile(Icons.emoji_events_outlined, 'داعمو الغرفة', () { Navigator.pop(ctx); Navigator.push(context, MaterialPageRoute(builder: (_) => RankingPanel(kind: 'support', roomId: widget.roomId))); }),
+                    _toolTile(Icons.back_hand, 'تصفيق', () { Navigator.pop(ctx); if (!demo) _rpc('room_effect', {'p_room': widget.roomId, 'p_kind': 'clap'}, '👏'); }),
+                    _toolTile(Icons.celebration, 'هتاف', () { Navigator.pop(ctx); if (!demo) _rpc('room_effect', {'p_room': widget.roomId, 'p_kind': 'cheer'}, '🎉'); }),
+                    _toolTile(Icons.sentiment_very_satisfied, 'ضحك', () { Navigator.pop(ctx); if (!demo) _rpc('room_effect', {'p_room': widget.roomId, 'p_kind': 'laugh'}, '😂'); }),
+                    if (_host) _toolTile(Icons.settings, 'إعدادات الغرفة', () { Navigator.pop(ctx); Navigator.push(context, MaterialPageRoute(builder: (_) => RoomSettingsScreen(roomId: widget.roomId))); }),
                     if (_host) _toolTile(Icons.cleaning_services, 'مسح الدردشة', () { Navigator.pop(ctx); _tool('clear_chat', 0, 'اتمسحت الدردشة'); }),
                     if (_host) _toolTile(Icons.favorite_border, 'مسح الجاذبية', () { Navigator.pop(ctx); _tool('clear_charm', 0, 'اتصفّرت الجاذبية'); }),
                   ]),
