@@ -8,6 +8,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'banners.dart';
+import 'rocket.dart';
 import 'dlog.dart';
 import 'dm.dart';
 import 'social.dart';
@@ -20,6 +21,7 @@ import 'main.dart' show demo, demoGifts, gold, livekitUrl, buildTag;
 import 'vipframe.dart';
 import 'roomsettings.dart';
 import 'ranking.dart';
+import 'games.dart';
 
 String fmtCoins(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ',');
 
@@ -85,12 +87,24 @@ class _RoomScreenState extends State<RoomScreen> {
   final List<Map> _entries = [];
   final List<Map> _custom = [];
   Map? _banner;
+  List<BannerItem> _stripBanners = [];
+  int _stripIdx = 0;
+  int _rkLevel = 1, _rkTotal = 0, _rkTarget = 500000;
+  bool _rkLaunched = false, _rkPlayed = false, _rocketFx = false;
+  Timer? _rkTimer, _stripTimer;
+  final Map<int, bool> _seatMuted = {};
   int _fxKey = 0;
 
   @override
   void initState() {
     super.initState();
     loadGiftImages();
+    _stripTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (!mounted || _stripBanners.length < 2) return;
+      setState(() => _stripIdx = (_stripIdx + 1) % _stripBanners.length);
+    });
+    _rkTimer = Timer.periodic(const Duration(seconds: 15), (_) => _loadRocket());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadStrip());
     Badges.load().then((_) { if (mounted) setState(() {}); });
     if (demo) {
       _loadDemo();
@@ -446,13 +460,56 @@ class _RoomScreenState extends State<RoomScreen> {
     _loadProfiles([for (final p in all) p.identity, for (final x in _seats) x.id]);
   }
 
+  Future<void> _loadStrip() async {
+    final b = await loadBanners();
+    if (!mounted) return;
+    setState(() => _stripBanners = b.where((x) => x.active).toList());
+    _loadRocket();
+  }
+
+  Future<void> _loadRocket() async {
+    if (demo) {
+      if (mounted) {
+        setState(() {
+          _rkTotal = 121761;
+          _rkTarget = 500000;
+          _rkLevel = 2;
+        });
+      }
+      return;
+    }
+    try {
+      final r = Map.from(await Supabase.instance.client.rpc('room_rocket_state', params: {'p_room': widget.roomId}) as Map);
+      if (!mounted) return;
+      final launched = r['launched'] == true;
+      final justLaunched = launched && !_rkLaunched && !_rkPlayed;
+      setState(() {
+        _rkTotal = (r['total'] as num?)?.toInt() ?? 0;
+        _rkTarget = (r['target'] as num?)?.toInt() ?? 500000;
+        _rkLevel = (r['level'] as num?)?.toInt() ?? 1;
+        _rkLaunched = launched;
+      });
+      if (justLaunched) {
+        _rkPlayed = true;
+        if (mounted) setState(() => _rocketFx = true);
+        Future.delayed(const Duration(seconds: 5), () {
+          if (mounted) setState(() => _rocketFx = false);
+        });
+      }
+    } catch (_) {}
+  }
+
   Future<void> _loadSeats() async {
     if (demo) return;
     try {
-      final rows = await Supabase.instance.client.from('room_seats').select('idx,public_id,locked').eq('room_id', widget.roomId);
+      final rows = await Supabase.instance.client.from('room_seats').select('idx,public_id,locked,muted').eq('room_id', widget.roomId);
       _dbSeats
         ..clear()
         ..addAll({for (final r in rows) (r['idx'] as num).toInt(): Map.from(r)});
+      _seatMuted.clear();
+      for (final r in rows) {
+        _seatMuted[(r['idx'] as num).toInt()] = r['muted'] == true;
+      }
       _dbLoaded = true;
       _refresh();
     } catch (e) {
@@ -532,7 +589,7 @@ class _RoomScreenState extends State<RoomScreen> {
     }
     if (!await _takeSeat(idx)) return;
     try {
-      await room.localParticipant?.setMicrophoneEnabled(true);
+      await room.localParticipant?.setMicrophoneEnabled(!(_seatMuted[idx] == true));
     } catch (_) {}
     _refresh();
   }
@@ -551,47 +608,91 @@ class _RoomScreenState extends State<RoomScreen> {
       return;
     }
     final locked = _lockedSet.contains(i);
+    final muted = _seatMuted[i] == true;
     showModalBottomSheet(
       context: context,
       backgroundColor: const Color(0xFF1B1109),
       useRootNavigator: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => Directionality(
         textDirection: TextDirection.rtl,
         child: SafeArea(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            ListTile(title: Text('مايك ${i + 1}${locked ? ' (مقفول)' : ''}', style: const TextStyle(color: gold, fontWeight: FontWeight.bold))),
+            Container(width: 44, height: 4, margin: const EdgeInsets.only(top: 10, bottom: 4), decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2))),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 6, 20, 8),
+              child: Row(children: [
+                const Icon(Icons.mic, color: gold, size: 20),
+                const SizedBox(width: 8),
+                Text('مايك ${i + 1}${locked ? ' (مقفول)' : ''}', style: const TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 16)),
+              ]),
+            ),
             if (!locked || _host)
-              ListTile(
-                leading: const Icon(Icons.mic, color: gold),
-                title: Text(_micOn ? 'انقل نفسك هنا' : 'اقعد على المايك'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _sitAt(i);
-                },
-              ),
+              _micRow(Icons.mic, _micOn ? 'انقل نفسك هنا' : 'الصعود إلى المايك', () {
+                Navigator.pop(ctx);
+                _sitAt(i);
+              }),
             if (_host)
-              ListTile(
-                leading: Icon(locked ? Icons.lock_open : Icons.lock, color: gold),
-                title: Text(locked ? 'افتح المايك' : 'اقفل المايك'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  if (!demo) _rpc('set_seat_lock', {'p_room': widget.roomId, 'p_idx': i, 'p_locked': !locked}, locked ? 'اتفتح' : 'اتقفل');
-                },
-              ),
+              _micRow(locked ? Icons.lock_open : Icons.lock, locked ? 'فتح' : 'قفل', () {
+                Navigator.pop(ctx);
+                if (!demo) _rpc('set_seat_lock', {'p_room': widget.roomId, 'p_idx': i, 'p_locked': !locked}, locked ? 'اتفتح' : 'اتقفل');
+              }),
+            if (_host)
+              _micRow(muted ? Icons.volume_up : Icons.mic_off, muted ? 'إلغاء الكتم' : 'كتم', () {
+                Navigator.pop(ctx);
+                _toggleSeatMute(i);
+              }),
             if (_host && !locked)
-              ListTile(
-                leading: const Icon(Icons.person_add, color: gold),
-                title: const Text('ابعت دعوة لحد في الغرفة'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _inviteSheet(i);
-                },
+              _micRow(Icons.person_add_alt_1, 'دعوة', () {
+                Navigator.pop(ctx);
+                _inviteSheet(i);
+              }),
+            if (!_host && locked)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 8, 20, 8),
+                child: Align(alignment: Alignment.centerRight, child: Text('المايك ده مقفول من صاحب الغرفة', style: TextStyle(color: Colors.white60))),
               ),
-            if (!_host && locked) const ListTile(title: Text('المايك ده مقفول من صاحب الغرفة', style: TextStyle(color: Colors.white60))),
+            _micRow(Icons.close, 'إلغاء', () => Navigator.pop(ctx)),
+            const SizedBox(height: 8),
           ]),
         ),
       ),
     );
+  }
+
+  Widget _micRow(IconData icon, String label, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+        decoration: const BoxDecoration(border: Border(top: BorderSide(color: Colors.white10))),
+        child: Row(children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: gold.withOpacity(.14), border: Border.all(color: gold.withOpacity(.6))),
+            child: Icon(icon, color: gold, size: 18),
+          ),
+          const SizedBox(width: 12),
+          Text(label, style: const TextStyle(color: Colors.white, fontSize: 15)),
+        ]),
+      ),
+    );
+  }
+
+  Future<void> _toggleSeatMute(int i) async {
+    final v = !(_seatMuted[i] == true);
+    setState(() => _seatMuted[i] = v);
+    if (demo) {
+      _msg(v ? 'اتكتم المايك' : 'اتفتح الصوت');
+      return;
+    }
+    try {
+      await Supabase.instance.client.rpc('set_seat_mute', params: {'p_room': widget.roomId, 'p_idx': i, 'p_muted': v});
+      _msg(v ? 'اتكتم المايك' : 'اتفتح الصوت');
+    } catch (_) {
+      _msg('مقدرناش نغير الكتم');
+    }
   }
 
   void _inviteSheet(int idx) {
@@ -977,6 +1078,8 @@ class _RoomScreenState extends State<RoomScreen> {
   @override
   void dispose() {
     _poll?.cancel();
+    _rkTimer?.cancel();
+    _stripTimer?.cancel();
     _music.dispose();
     _ch?.unsubscribe();
     _chat.dispose();
@@ -1097,14 +1200,19 @@ class _RoomScreenState extends State<RoomScreen> {
                 ),
               Expanded(
                 flex: 5,
-                child: GridView.count(
-                  crossAxisCount: 5,
-                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-                  mainAxisSpacing: 4,
-                  crossAxisSpacing: 2,
-                  childAspectRatio: 0.72,
-                  children: [for (var i = 0; i < slots; i++) _dbLoaded || demo ? _slotW(i) : (i < _seats.length ? _seat(_seats[i]) : _empty(i + 1))],
-                ),
+                child: Column(children: [
+                  Expanded(
+                    child: GridView.count(
+                      crossAxisCount: 5,
+                      padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                      mainAxisSpacing: 4,
+                      crossAxisSpacing: 2,
+                      childAspectRatio: 0.72,
+                      children: [for (var i = 0; i < slots; i++) _dbLoaded || demo ? _slotW(i) : (i < _seats.length ? _seat(_seats[i]) : _empty(i + 1))],
+                    ),
+                  ),
+                  _stripRow(),
+                ]),
               ),
               Expanded(
                 flex: 3,
@@ -1168,7 +1276,75 @@ class _RoomScreenState extends State<RoomScreen> {
           for (final f in _custom) CustomGiftFx(key: ValueKey('c${f['k']}'), giftId: f['g'] as String),
           for (final f in _flyers) _GiftFlyer(key: ValueKey(f['k']), e: f['e'] as Map),
           if (_banner != null) _GoldBanner(key: ValueKey('b${_banner!['k']}'), e: _banner!['e'] as Map),
+          if (_rocketFx) RocketFlight(level: _rkLevel, onDone: () => setState(() => _rocketFx = false)),
         ]),
+      ),
+    );
+  }
+
+  Widget _stripRow() {
+    final b = _stripBanners.isEmpty ? null : _stripBanners[_stripIdx % _stripBanners.length];
+    final pct = _rkTarget <= 0 ? 0.0 : (_rkTotal / _rkTarget).clamp(0.0, 1.0);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
+      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        if (b != null) ...[
+          Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFFFD36B), width: 1.6),
+                boxShadow: [BoxShadow(color: gold.withOpacity(.35), blurRadius: 10)],
+                color: const Color(0xFF241708),
+                image: b.imageUrl != null && b.imageUrl!.isNotEmpty ? DecorationImage(image: NetworkImage(b.imageUrl!), fit: BoxFit.cover) : null,
+              ),
+              child: b.imageUrl == null || b.imageUrl!.isEmpty
+                  ? const Icon(Icons.star, color: Color(0xFFFFD36B), size: 20)
+                  : null,
+            ),
+            const SizedBox(height: 3),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              for (var i = 0; i < _stripBanners.length && i < 4; i++)
+                Container(
+                  width: 4,
+                  height: 4,
+                  margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: i == _stripIdx % _stripBanners.length ? const Color(0xFFFFD36B) : Colors.white38),
+                ),
+            ]),
+          ]),
+          const SizedBox(width: 18),
+        ],
+        RocketMini(
+          level: _rkLevel,
+          pct: pct,
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => RocketScreen(roomId: widget.roomId, roomName: widget.name))),
+        ),
+        const SizedBox(width: 18),
+        _stripBtn(icon: Icons.sports_esports, color: const Color(0xFFB57BFF), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GamesScreen()))),
+        const SizedBox(width: 14),
+        _stripBtn(icon: Icons.card_giftcard, color: const Color(0xFFFFD36B), filled: true, onTap: _gifts),
+      ]),
+    );
+  }
+
+  Widget _stripBtn({required IconData icon, required Color color, required VoidCallback onTap, bool filled = false}) {
+    return InkWell(
+      onTap: onTap,
+      customBorder: const CircleBorder(),
+      child: Container(
+        width: 46,
+        height: 46,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: filled ? const LinearGradient(colors: [Color(0xFFFFE9A8), Color(0xFFC98F22)]) : null,
+          color: filled ? null : const Color(0xFF140E08).withOpacity(.85),
+          border: Border.all(color: filled ? const Color(0xFFFFF3CE) : color.withOpacity(.8), width: 2),
+          boxShadow: [BoxShadow(color: color.withOpacity(.45), blurRadius: 14)],
+        ),
+        child: Icon(icon, color: filled ? Colors.black : color, size: 26),
       ),
     );
   }
@@ -1291,7 +1467,76 @@ class _RoomScreenState extends State<RoomScreen> {
         ),
       );
 
+  bool _micReq = true;
+
+  Future<void> _loadMicReq() async {
+    if (demo) return;
+    try {
+      final r = Map.from(await Supabase.instance.client.rpc('room_settings', params: {'p_room': widget.roomId}) as Map);
+      if (mounted) setState(() => _micReq = r['mic_request'] != false);
+    } catch (_) {}
+  }
+
+  Future<void> _setMicReq(bool v) async {
+    setState(() => _micReq = v);
+    if (demo) return;
+    try {
+      final r = Map.from(await Supabase.instance.client.rpc('room_settings', params: {'p_room': widget.roomId}) as Map);
+      await Supabase.instance.client.rpc('save_room_settings', params: {
+        'p_room': widget.roomId,
+        'p_name': r['name'] ?? '',
+        'p_desc': r['desc'] ?? '',
+        'p_seats': r['seats'] ?? 15,
+        'p_theme': r['theme'] ?? 0,
+        'p_mode': r['mode'] ?? 'open',
+        'p_category': r['category'] ?? '',
+        'p_mic_request': v,
+      });
+    } catch (_) {}
+  }
+
+  void _themePicker() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      useRootNavigator: true,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: Container(
+          decoration: const BoxDecoration(color: Color(0xFF1C1814), borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 10, 18, 22),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Container(width: 46, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2))),
+                const SizedBox(height: 14),
+                const Text('سمة الغرفة', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18)),
+                const SizedBox(height: 18),
+                Wrap(spacing: 16, runSpacing: 16, alignment: WrapAlignment.center, children: [
+                  for (var i = 0; i < _themes.length; i++)
+                    GestureDetector(
+                      onTap: () { Navigator.pop(ctx); _tool('theme', i, 'اتغيرت السمة'); },
+                      child: Container(
+                        width: 54, height: 54,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: _themes[i]),
+                          border: Border.all(color: _theme == i ? gold : Colors.white24, width: _theme == i ? 3 : 1),
+                        ),
+                      ),
+                    ),
+                ]),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   void _toolsSheet() {
+    if (_host) _loadMicReq();
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
@@ -1325,26 +1570,15 @@ class _RoomScreenState extends State<RoomScreen> {
                       _toolTile(Icons.back_hand, 'تصفيق', () { Navigator.pop(ctx); if (!demo) _rpc('room_effect', {'p_room': widget.roomId, 'p_kind': 'clap'}, '👏'); }),
                       _toolTile(Icons.celebration, 'هتاف', () { Navigator.pop(ctx); if (!demo) _rpc('room_effect', {'p_room': widget.roomId, 'p_kind': 'cheer'}, '🎉'); }),
                       _toolTile(Icons.sentiment_very_satisfied, 'ضحك', () { Navigator.pop(ctx); if (!demo) _rpc('room_effect', {'p_room': widget.roomId, 'p_kind': 'laugh'}, '😂'); }),
+                      _toolTile(Icons.palette, 'سمة الغرفة', () { Navigator.pop(ctx); _themePicker(); }),
                       _toolTile(_roomLocked ? Icons.lock : Icons.lock_open, _roomLocked ? 'افتح الغرفة' : 'قفل', () { Navigator.pop(ctx); _lockWithPin(); }, on: _roomLocked),
                       _toolTile(Icons.emoji_events, 'إخفاء جوائز الغرف الأخرى', () => both(() => hidePrizes = !hidePrizes), on: hidePrizes, toggle: true),
                       _toolTile(Icons.auto_awesome, 'تعطيل المؤثرات', () => both(() => setState(() => _fxOff = !_fxOff)), on: _fxOff, toggle: true),
-                      _toolTile(Icons.emoji_events_outlined, 'داعمو الغرفة', () { Navigator.pop(ctx); Navigator.push(context, MaterialPageRoute(builder: (_) => RankingPanel(kind: 'support', roomId: widget.roomId))); }),
                       if (_host) _toolTile(Icons.settings, 'إعدادات الغرفة', () { Navigator.pop(ctx); Navigator.push(context, MaterialPageRoute(builder: (_) => RoomSettingsScreen(roomId: widget.roomId))); }),
+                      if (_host) _toolTile(Icons.person_add_alt_1, 'طلب الميكروفون', () => both(() => _setMicReq(!_micReq)), on: _micReq, toggle: true),
                       if (_host) _toolTile(Icons.cleaning_services, 'مسح الدردشة', () { Navigator.pop(ctx); _tool('clear_chat', 0, 'اتمسحت الدردشة'); }),
                       if (_host) _toolTile(Icons.favorite_border, 'مسح الجاذبية', () { Navigator.pop(ctx); _tool('clear_charm', 0, 'اتصفّرت الجاذبية'); }),
-                    ]),
-                    const SizedBox(height: 18),
-                    const Align(alignment: Alignment.centerRight, child: Padding(padding: EdgeInsets.only(right: 8), child: Text('سمة الغرفة', style: TextStyle(color: Colors.white70, fontSize: 12)))),
-                    const SizedBox(height: 8),
-                    Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                      for (var i = 0; i < _themes.length; i++)
-                        GestureDetector(
-                          onTap: () { Navigator.pop(ctx); _tool('theme', i, 'اتغيرت السمة'); },
-                          child: Container(
-                            width: 44, height: 44,
-                            decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: _themes[i]), border: Border.all(color: _theme == i ? gold : Colors.white24, width: _theme == i ? 3 : 1)),
-                          ),
-                        ),
+                      _toolTile(Icons.emoji_events_outlined, 'داعمو الغرفة', () { Navigator.pop(ctx); Navigator.push(context, MaterialPageRoute(builder: (_) => RankingPanel(kind: 'support', roomId: widget.roomId))); }),
                     ]),
                   ]),
                 ),

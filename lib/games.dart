@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'platformer.dart';
+import 'webgame.dart';
 import 'main.dart' show gold, card, bg, demo;
 
 /// Skill-only games. No coins, no betting, no random payouts.
@@ -58,6 +59,14 @@ class GamesScreen extends StatelessWidget {
       _tile(context, 'مغامرة النجم', '5 مراحل، أعداء، علامات استفهام، نجمة قوة وعلم', Icons.flag, () => const PlatformerGame()),
       const SizedBox(height: 12),
       _tile(context, 'سباق السيارات', 'تفادى السيارات وجمّع النجوم', Icons.sports_score, () => const RaceGame()),
+      const SizedBox(height: 18),
+      const Text('ألعاب ويب', style: TextStyle(color: gold, fontSize: 19, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 4),
+      const Text('بتفتح من لينكها الرسمي. لعب على نفس الجهاز.', style: TextStyle(color: Colors.white60, fontSize: 13)),
+      const SizedBox(height: 12),
+      _tile(context, 'لودو', 'من 2 لـ 4 لاعبين على نفس الجهاز أو مع البوت', Icons.casino, () => const WebGamePage(title: 'لودو', url: 'https://bocaletto-luca.github.io/Ludo/')),
+      const SizedBox(height: 12),
+      _tile(context, 'دومينو', 'لاعب واحد أو أكتر على نفس الجهاز، مع خصوم بوت', Icons.grid_view, () => const WebGamePage(title: 'دومينو', url: 'https://bocaletto-luca.github.io/Domino/')),
     ]);
   }
 }

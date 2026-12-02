@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -57,19 +58,36 @@ class GiftSheet extends StatefulWidget {
 
 class _GiftSheetState extends State<GiftSheet> {
   List<Gift> gifts = [];
-  String cat = 'hot';
+  String cat = Uri.base.queryParameters['cat'] ?? 'hot';
   Gift? sel;
   int qty = 1;
   late int coins = widget.coins;
-  GiftTarget? target;
+  final Set<String> targets = {};
   String msg = '';
   bool busy = false;
+  bool btnOn = true;
+  int sends = 0;
+  Timer? idle;
 
   @override
   void initState() {
     super.initState();
-    if (widget.targets.isNotEmpty) target = widget.targets.first;
+    if (widget.targets.isNotEmpty) targets.add(widget.targets.first.publicId);
     _load();
+  }
+
+  @override
+  void dispose() {
+    idle?.cancel();
+    super.dispose();
+  }
+
+  void _poke() {
+    idle?.cancel();
+    if (!btnOn) setState(() => btnOn = true);
+    idle = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => btnOn = false);
+    });
   }
 
   Future<void> _load() async {
@@ -94,6 +112,8 @@ class _GiftSheetState extends State<GiftSheet> {
           (Gift('mosque2', 'الجامع الذهبي', 'special', 100, 'img', false, false)..image = 'https://github.com/mohamedhamda070-cell/altloo_app/releases/download/gifts/ig_mosque2.png'),
           (Gift('dess_mango', 'نفر حلو مانجو', 'special', 50, 'img', false, false)..image = 'https://github.com/mohamedhamda070-cell/altloo_app/releases/download/gifts/ig_dess_mango.png'),
           (Gift('pink', 'بينك ليمونيد', 'special', 50, 'img', false, false)..image = 'https://github.com/mohamedhamda070-cell/altloo_app/releases/download/gifts/ig_pink.png'),
+          (Gift('malt_pine', 'مالت V7 أناناس', 'special', 50, 'img', false, false)..image = 'https://github.com/mohamedhamda070-cell/altloo_app/releases/download/gifts/ig_malt_pineapple.png'),
+          (Gift('malt_apple', 'مالت V7 تفاح', 'special', 50, 'img', false, false)..image = 'https://github.com/mohamedhamda070-cell/altloo_app/releases/download/gifts/ig_malt_apple.png'),
         ];
         sel = gifts[3];
       });
@@ -121,38 +141,57 @@ class _GiftSheetState extends State<GiftSheet> {
   }
 
   Future<void> _send() async {
-    final g = sel, t = target;
-    if (g == null || t == null || busy) return;
+    final g = sel;
+    if (g == null || targets.isEmpty || busy) return;
+    final list = widget.targets.where((t) => targets.contains(t.publicId)).toList();
+    if (list.isEmpty) return;
     if (demo) {
-      setState(() => msg = 'اتبعت! 🎉');
+      setState(() {
+        sends += 1;
+        msg = 'اتبعت! 🎉';
+      });
+      _poke();
       return;
     }
     setState(() {
       busy = true;
       msg = '';
     });
-    try {
-      final r = await Supabase.instance.client.rpc('send_gift', params: {
-        'p_receiver': int.parse(t.publicId),
-        'p_gift': g.id,
-        'p_qty': qty,
-        'p_room': widget.roomId,
-      });
-      final m = r as Map;
-      final win = (m['lucky_payout'] as num).toInt();
-      setState(() {
+    var win = 0;
+    var sent = 0;
+    String err = '';
+    for (final t in list) {
+      try {
+        final r = await Supabase.instance.client.rpc('send_gift', params: {
+          'p_receiver': int.parse(t.publicId),
+          'p_gift': g.id,
+          'p_qty': qty,
+          'p_room': widget.roomId,
+        });
+        final m = r as Map;
+        win += (m['lucky_payout'] as num).toInt();
         coins = (m['balance'] as num).toInt();
-        msg = win > 0 ? 'كسبت ${fmt(win)} عملة! 🍀' : 'اتبعت! 🎉';
-      });
-    } catch (e) {
-      final s = e.toString();
-      setState(() => msg = s.contains('insufficient')
-          ? 'رصيدك مش كفاية'
-          : s.contains('yourself')
-              ? 'مينفعش تبعت لنفسك'
-              : 'حصل خطأ. جرب تاني.');
+        sent++;
+      } catch (e) {
+        final str = e.toString();
+        err = str.contains('insufficient')
+            ? 'رصيدك مش كفاية'
+            : str.contains('yourself')
+                ? 'مينفعش تبعت لنفسك'
+                : 'حصل خطأ. جرب تاني.';
+        break;
+      }
     }
-    setState(() => busy = false);
+    if (!mounted) return;
+    setState(() {
+      busy = false;
+      if (sent > 0) {
+        sends += 1;
+        msg = win > 0 ? 'كسبت ${fmt(win)} عملة! 🍀' : 'اتبعت لـ $sent مايك 🎉';
+      }
+      if (err.isNotEmpty) msg = err;
+    });
+    if (sent > 0) _poke();
   }
 
   @override
@@ -179,7 +218,7 @@ class _GiftSheetState extends State<GiftSheet> {
                   ]),
                 ),
                 const Spacer(),
-                Text(target == null ? 'الهدايا' : 'إرسال إلى ${target!.name}',
+                Text(targets.isEmpty ? 'الهدايا' : 'إرسال إلى ${targets.length} مايك',
                     style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: gold)),
               ]),
             ),
@@ -237,16 +276,48 @@ class _GiftSheetState extends State<GiftSheet> {
               height: 44,
               child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
                 const Center(child: Text('ابعت ل:  ', style: TextStyle(color: Colors.white70))),
+                if (widget.targets.length > 1)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: ChoiceChip(
+                      label: const Text('الكل'),
+                      selected: targets.length == widget.targets.length,
+                      showCheckmark: false,
+                      selectedColor: gold,
+                      labelStyle: TextStyle(color: targets.length == widget.targets.length ? Colors.black : Colors.white70),
+                      onSelected: (_) {
+                        setState(() {
+                          if (targets.length == widget.targets.length) {
+                            targets.clear();
+                          } else {
+                            targets
+                              ..clear()
+                              ..addAll(widget.targets.map((t) => t.publicId));
+                          }
+                        });
+                        _poke();
+                      },
+                    ),
+                  ),
                 for (final t in widget.targets)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: ChoiceChip(
                       label: Text(t.name),
-                      selected: target?.publicId == t.publicId,
+                      selected: targets.contains(t.publicId),
                       showCheckmark: false,
                       selectedColor: gold,
-                      labelStyle: TextStyle(color: target?.publicId == t.publicId ? Colors.black : Colors.white70),
-                      onSelected: (_) => setState(() => target = t),
+                      labelStyle: TextStyle(color: targets.contains(t.publicId) ? Colors.black : Colors.white70),
+                      onSelected: (_) {
+                        setState(() {
+                          if (targets.contains(t.publicId)) {
+                            targets.remove(t.publicId);
+                          } else {
+                            targets.add(t.publicId);
+                          }
+                        });
+                        _poke();
+                      },
                     ),
                   ),
                 if (widget.targets.isEmpty)
@@ -269,10 +340,45 @@ class _GiftSheetState extends State<GiftSheet> {
                     ),
                   ),
                 const Spacer(),
-                FilledButton(
-                  onPressed: (sel == null || target == null || busy) ? null : _send,
-                  style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 14)),
-                  child: Text(sel == null ? 'إرسال!' : 'إرسال! (${fmt(sel!.price * qty)})', style: const TextStyle(fontWeight: FontWeight.bold)),
+                AnimatedOpacity(
+                  opacity: btnOn ? 1 : 0,
+                  duration: const Duration(milliseconds: 450),
+                  child: IgnorePointer(
+                    ignoring: !btnOn,
+                    child: Stack(clipBehavior: Clip.none, children: [
+                      GestureDetector(
+                        onTap: (sel == null || targets.isEmpty || busy) ? null : _send,
+                        child: Container(
+                          height: 46,
+                          padding: const EdgeInsets.symmetric(horizontal: 30),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(24),
+                            gradient: const LinearGradient(colors: [Color(0xFFF7F1E1), Color(0xFFC9B686)]),
+                            border: Border.all(color: const Color(0xFFFFF7DE), width: 1.4),
+                            boxShadow: [BoxShadow(color: gold.withOpacity(.35), blurRadius: 14)],
+                          ),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            const Icon(Icons.card_giftcard, color: Color(0xFF2A1B08), size: 20),
+                            const SizedBox(width: 8),
+                            Text(
+                              sel == null ? 'أرسل' : 'أرسل (${fmt(sel!.price * qty * (targets.isEmpty ? 1 : targets.length))})',
+                              style: const TextStyle(color: Color(0xFF2A1B08), fontWeight: FontWeight.bold, fontSize: 15),
+                            ),
+                          ]),
+                        ),
+                      ),
+                      if (sends > 0)
+                        Positioned(
+                          top: -8,
+                          right: -8,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                            decoration: BoxDecoration(color: const Color(0xFFE8B84A), borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.black54)),
+                            child: Text('×$sends', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black)),
+                          ),
+                        ),
+                    ]),
+                  ),
                 ),
               ]),
             ),

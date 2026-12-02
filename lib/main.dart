@@ -5,8 +5,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:ui' show PlatformDispatcher;
 
 import 'admin.dart';
+import 'completeprofile.dart';
 import 'dlog.dart';
 import 'games.dart';
+import 'rocket.dart';
 import 'platformer.dart';
 import 'customgift.dart';
 import 'prettyid.dart';
@@ -174,6 +176,10 @@ class Gate extends StatelessWidget {
     if (demo && demoPage == 'payments') return const PaymentsAdminScreen();
     if (demo && demoPage == 'daily') return Builder(builder: (c) { WidgetsBinding.instance.addPostFrameCallback((_) => showDaily(c)); return const Scaffold(); });
     if (demo && (demoRoom || demoPage == 'room')) return const RoomScreen(roomId: 'x', name: 'سهرة الشلة', seats: 15);
+    if (demo && demoPage == 'login') return const SignInScreen();
+    if (demo && demoPage == 'complete') return const CompleteProfileScreen();
+    if (demo && demoPage == 'rocket') return const RocketScreen(roomId: 'x', roomName: 'سهرة الشلة');
+    if (demo && demoPage == 'flight') return Stack(children: [const RoomScreen(roomId: 'x', name: 'سهرة الشلة', seats: 15), RocketFlight(level: 2)]);
     if (demo) return demoSignedIn ? const HomeScreen() : const SignInScreen();
     return StreamBuilder<AuthState>(
       stream: Supabase.instance.client.auth.onAuthStateChange,
@@ -182,95 +188,201 @@ class Gate extends StatelessWidget {
         if (s == null && snap.hasError) {
           return const SignInScreen(error: 'الإيميل ده مش مسموح له يدخل. اطلب من صاحب التطبيق يضيفك.');
         }
-        return s == null ? const SignInScreen() : const HomeScreen();
+        return s == null ? const SignInScreen() : const _ProfileGate();
       },
     );
   }
 }
 
-class SignInScreen extends StatelessWidget {
+class SignInScreen extends StatefulWidget {
   final String? error;
   const SignInScreen({super.key, this.error});
+  @override
+  State<SignInScreen> createState() => _SignInScreenState();
+}
+
+class _SignInScreenState extends State<SignInScreen> {
+  bool agreed = false;
+  bool busy = false;
+
   Future<void> _google() async {
-    await Supabase.instance.client.auth.signInWithOAuth(
-      OAuthProvider.google,
-      redirectTo: 'altlooeg://login-callback',
-    );
+    if (!agreed || busy) return;
+    setState(() => busy = true);
+    try {
+      await Supabase.instance.client.auth.signInWithOAuth(
+        OAuthProvider.google,
+        redirectTo: 'altlooeg://login-callback',
+      );
+    } catch (_) {}
+    if (mounted) setState(() => busy = false);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 36, 24, 24),
-          children: [
-            Center(
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: RadialGradient(
+            center: Alignment(0, -.35),
+            radius: 1.25,
+            colors: [Color(0xFF4A3115), Color(0xFF241708), Color(0xFF0E0905)],
+          ),
+        ),
+        child: SafeArea(
+          child: Stack(children: [
+            Positioned(
+              top: 14,
+              left: 16,
               child: Container(
-                decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: gold, width: 2)),
-                padding: const EdgeInsets.all(4),
-                child: ClipOval(child: Image.asset('assets/logo.jpg', height: 120, width: 120, fit: BoxFit.cover)),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), border: Border.all(color: gold.withOpacity(.7))),
+                child: const Text('18+', style: TextStyle(color: Color(0xFFFFD36B), fontSize: 13, fontWeight: FontWeight.bold)),
               ),
             ),
-            const SizedBox(height: 16),
-            const Text('altloo Eg',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 36, fontWeight: FontWeight.bold, color: gold)),
-            const Text('غرف صوتية • هدايا • ألعاب',
-                textAlign: TextAlign.center, style: TextStyle(color: Colors.white60)),
-            const SizedBox(height: 28),
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                  color: card,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: gold.withOpacity(.35))),
-              child: const Column(children: [
-                Icon(Icons.monetization_on, color: gold, size: 44),
-                SizedBox(height: 6),
-                Text('هدية ترحيب', style: TextStyle(color: Colors.white70)),
-                Text('200', style: TextStyle(fontSize: 44, fontWeight: FontWeight.bold, color: gold)),
-                Text('كوينز عند أول دخول', style: TextStyle(color: Colors.white54, fontSize: 13)),
-              ]),
-            ),
-            if (error != null) ...[
-              const SizedBox(height: 16),
-              Text(error!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.redAccent, fontSize: 15)),
-            ],
-            const SizedBox(height: 22),
-            FilledButton.icon(
-              onPressed: _google,
-              style: FilledButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: Colors.black,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-              icon: const Icon(Icons.login),
-              label: const Text('الدخول بحساب جوجل', style: TextStyle(fontSize: 18)),
-            ),
-            const SizedBox(height: 8),
-            const Text('الدخول مجاني بالكامل', textAlign: TextAlign.center, style: TextStyle(color: gold, fontSize: 13)),
-            const SizedBox(height: 20),
-            for (final f in const [
-              [Icons.card_giftcard, 'هدايا وألعاب وبانرات'],
-              [Icons.mic, 'غرف صوتية بلا حدود'],
-            ])
+            Column(children: [
+              const Spacer(flex: 2),
               Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(12)),
+                width: 132,
+                height: 132,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(30),
+                  border: Border.all(color: const Color(0xFFFFD36B), width: 2),
+                  boxShadow: [BoxShadow(color: gold.withOpacity(.55), blurRadius: 40)],
+                  color: Colors.black,
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Image.asset('assets/logo.jpg', fit: BoxFit.cover),
+              ),
+              const SizedBox(height: 26),
+              const Text('ألتلو شات', style: TextStyle(fontSize: 40, fontWeight: FontWeight.bold, color: Color(0xFFFFD36B))),
+              const SizedBox(height: 8),
+              const Text('عالم الغرف الصوتية والأصدقاء', style: TextStyle(color: Colors.white70, fontSize: 16)),
+              const Spacer(flex: 3),
+              if (widget.error != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Text(widget.error!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.redAccent, fontSize: 14)),
+                ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: SizedBox(
+                  height: 58,
+                  child: FilledButton(
+                    onPressed: agreed && !busy ? _google : null,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      disabledBackgroundColor: Colors.white24,
+                      foregroundColor: Colors.black,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+                    ),
+                    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Text('متابعة باستخدام Google',
+                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: agreed ? Colors.black : Colors.white70)),
+                      const SizedBox(width: 12),
+                      const SizedBox(width: 24, height: 24, child: CustomPaint(painter: _GoogleGPainter())),
+                    ]),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Row(children: [
-                  Icon(f[0] as IconData, color: gold),
-                  const SizedBox(width: 12),
-                  Text(f[1] as String),
+                  Checkbox(
+                    value: agreed,
+                    onChanged: (v) => setState(() => agreed = v == true),
+                    activeColor: const Color(0xFFE8B84A),
+                    checkColor: Colors.black,
+                    side: BorderSide(color: gold.withOpacity(.9), width: 1.8),
+                  ),
+                  Expanded(
+                    child: Text.rich(TextSpan(children: [
+                      const TextSpan(text: 'أقر بأن عمري 18 عامًا فأكثر، وأوافق على ', style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.6)),
+                      TextSpan(text: 'شروط الخدمة', style: TextStyle(color: gold, fontSize: 13, decoration: TextDecoration.underline)),
+                      const TextSpan(text: ' و', style: TextStyle(color: Colors.white70, fontSize: 13)),
+                      TextSpan(text: 'سياسة الخصوصية', style: TextStyle(color: gold, fontSize: 13, decoration: TextDecoration.underline)),
+                      const TextSpan(text: ' و', style: TextStyle(color: Colors.white70, fontSize: 13)),
+                      TextSpan(text: 'إرشادات المجتمع', style: TextStyle(color: gold, fontSize: 13, decoration: TextDecoration.underline)),
+                      const TextSpan(text: '.', style: TextStyle(color: Colors.white70, fontSize: 13)),
+                    ])),
+                  ),
                 ]),
               ),
-          ],
+              const SizedBox(height: 10),
+              const Text('التطبيق للبالغين 18 عامًا فأكثر فقط', style: TextStyle(color: Colors.white38, fontSize: 12)),
+              const SizedBox(height: 26),
+            ]),
+          ]),
         ),
       ),
     );
+  }
+}
+
+class _GoogleGPainter extends CustomPainter {
+  const _GoogleGPainter();
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = size.width / 2;
+    final c = Offset(r, r);
+    final rect = Rect.fromCircle(center: c, radius: r * .70);
+    final w = r * .46;
+    Paint arc(Color col) => Paint()
+      ..color = col
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w;
+    const red = Color(0xFFEA4335);
+    const blue = Color(0xFF4285F4);
+    const green = Color(0xFF34A853);
+    const yellow = Color(0xFFFBBC05);
+    canvas.drawArc(rect, 3.35, 1.35, false, arc(red));
+    canvas.drawArc(rect, 4.95, 1.45, false, arc(blue));
+    canvas.drawArc(rect, 1.05, 1.35, false, arc(green));
+    canvas.drawArc(rect, 2.40, 1.05, false, arc(yellow));
+    canvas.drawRect(Rect.fromLTWH(r, r - w / 2, r * .70, w), Paint()..color = blue);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _ProfileGate extends StatefulWidget {
+  const _ProfileGate();
+  @override
+  State<_ProfileGate> createState() => _ProfileGateState();
+}
+
+class _ProfileGateState extends State<_ProfileGate> {
+  bool loading = true;
+  bool complete = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _check();
+  }
+
+  Future<void> _check() async {
+    try {
+      final c = Supabase.instance.client;
+      final p = await c.from('profiles').select('gender,birth_date').eq('id', c.auth.currentUser!.id).single();
+      complete = p['gender'] != null && p['birth_date'] != null;
+    } catch (_) {}
+    if (mounted) setState(() => loading = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (loading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator(color: gold)));
+    }
+    if (!complete) {
+      return CompleteProfileScreen(onDone: () {
+        setState(() => loading = true);
+        _check();
+      });
+    }
+    return const HomeScreen();
   }
 }
 
