@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'ludo.dart';
 import 'platformer.dart';
 import 'webgame.dart';
 import 'main.dart' show gold, card, bg, demo;
@@ -52,6 +53,8 @@ class GamesScreen extends StatelessWidget {
       const SizedBox(height: 4),
       const Text('مجانية بالكامل، النتيجة بمهارتك بس.', style: TextStyle(color: Colors.white60)),
       const SizedBox(height: 16),
+      _tile(context, 'لودو أونلاين', '٤ لاعبين على النت · الكراسي الفاضية بيكمّلها روبوت', Icons.castle, () => const LudoScreen()),
+      const SizedBox(height: 12),
       _tile(context, 'النجم الجري', 'اجري واقفز وجمّع النجوم، وانط فوق الأعداء', Icons.directions_run, () => const RunnerGame()),
       const SizedBox(height: 12),
       _tile(context, 'أسئلة وأجوبة', '10 أسئلة، 15 ثانية لكل سؤال', Icons.quiz, () => const QuizGame()),

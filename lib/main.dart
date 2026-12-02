@@ -8,6 +8,7 @@ import 'admin.dart';
 import 'completeprofile.dart';
 import 'dlog.dart';
 import 'games.dart';
+import 'ludo.dart';
 import 'rocket.dart';
 import 'platformer.dart';
 import 'customgift.dart';
@@ -168,6 +169,7 @@ class Gate extends StatelessWidget {
     if (demo && demoPage == 'agents') return const AgentsScreen();
     if (demo && demoPage == 'hosts') return const HostAgencyScreen();
     if (demo && demoPage == 'profile') return const ProfileEditScreen();
+    if (demo && demoPage == 'ludo') return const LudoScreen(demo: true);
     if (demo && demoPage == 'games') return Scaffold(appBar: AppBar(title: const Text('ألعاب')), body: const GamesScreen());
     if (demo && demoPage == 'platformer') return const PlatformerGame();
     if (demo && demoPage == 'runner') return const RunnerGame();
