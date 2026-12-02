@@ -977,64 +977,118 @@ class _LudoScreenState extends State<LudoScreen> {
             ],
           ),
         ),
-        Expanded(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(10),
-              child: AspectRatio(
-                aspectRatio: 1,
-                child: LayoutBuilder(
-                  builder: (c, box) {
-                    _lastBoardSide = box.maxWidth;
-                    return Stack(
-                      children: [
-                        Positioned.fill(
-                          child: Container(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(30),
-                              gradient: const LinearGradient(
-                                colors: [
-                                  Color(0xFFF7E2A6),
-                                  Color(0xFFD9A845),
-                                  Color(0xFF8C5A1C),
-                                  Color(0xFFE7C173),
-                                  Color(0xFFA87429),
-                                ],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
-                              boxShadow: const [
-                                BoxShadow(
-                                  color: Colors.black54,
-                                  blurRadius: 22,
-                                  offset: Offset(0, 10),
-                                ),
-                              ],
+        Padding(
+          padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+          child: AspectRatio(
+            aspectRatio: 1,
+            child: LayoutBuilder(
+              builder: (c, box) {
+                _lastBoardSide = box.maxWidth;
+                return Stack(
+                  children: [
+                    Positioned.fill(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(30),
+                          gradient: const LinearGradient(
+                            colors: [
+                              Color(0xFFF7E2A6),
+                              Color(0xFFD9A845),
+                              Color(0xFF8C5A1C),
+                              Color(0xFFE7C173),
+                              Color(0xFFA87429),
+                            ],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Colors.black54,
+                              blurRadius: 22,
+                              offset: Offset(0, 10),
                             ),
-                            padding: const EdgeInsets.all(7),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(24),
-                              child: GestureDetector(
-                                onTapUp: (det) =>
-                                    _tapBoard(det.localPosition, legal),
-                                child: CustomPaint(
-                                  painter: _LudoPainter(
-                                    tokens: cur.tokens,
-                                    activeSeat: cur.turn,
-                                    legal: legal,
-                                  ),
-                                  size: Size.infinite,
-                                ),
+                          ],
+                        ),
+                        padding: const EdgeInsets.all(7),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(24),
+                          child: GestureDetector(
+                            onTapUp: (det) =>
+                                _tapBoard(det.localPosition, legal),
+                            child: CustomPaint(
+                              painter: _LudoPainter(
+                                tokens: cur.tokens,
+                                activeSeat: cur.turn,
+                                legal: legal,
                               ),
+                              size: Size.infinite,
                             ),
                           ),
                         ),
-                        for (var i = 0; i < 4; i++) _cornerAvatar(i, cur),
-                      ],
-                    );
-                  },
+                      ),
+                    ),
+                    for (var i = 0; i < 4; i++) _cornerAvatar(i, cur),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+        Expanded(
+          child: Container(
+            margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: card,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: Colors.white12),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 4),
+                  child: Text(
+                    'سجل الحركات',
+                    style: TextStyle(
+                      color: gold,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ),
-              ),
+                Expanded(
+                  child: cur.log.isEmpty
+                      ? const Center(
+                          child: Text(
+                            'لسه مفيش حركات',
+                            style: TextStyle(
+                              color: Colors.white24,
+                              fontSize: 11,
+                            ),
+                          ),
+                        )
+                      : ListView(
+                          reverse: true,
+                          padding: EdgeInsets.zero,
+                          children: [
+                            for (final line in cur.log.reversed)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 2,
+                                ),
+                                child: Text(
+                                  '• $line',
+                                  style: const TextStyle(
+                                    color: Colors.white60,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                ),
+              ],
             ),
           ),
         ),
@@ -1151,10 +1205,10 @@ class _LudoScreenState extends State<LudoScreen> {
 
   Widget _cornerAvatar(int i, LudoGame cur) {
     final align = const [
-      Alignment.topRight,
       Alignment.topLeft,
-      Alignment.bottomLeft,
+      Alignment.topRight,
       Alignment.bottomRight,
+      Alignment.bottomLeft,
     ][i];
     return Align(
       alignment: align,
@@ -1529,9 +1583,17 @@ class _LudoPainter extends CustomPainter {
     final dark = Color.lerp(col, Colors.black, .45)!;
     if (glow) {
       canvas.drawCircle(
-        p.translate(0, -s * 0.35),
+        p.translate(0, -s * 0.32),
+        s * 0.56,
+        Paint()
+          ..color = const Color(0xFFFFD970)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = s * 0.07,
+      );
+      canvas.drawCircle(
+        p.translate(0, -s * 0.32),
         s * 0.62,
-        Paint()..color = const Color(0x55FFE9A8),
+        Paint()..color = const Color(0x44FFE9A8),
       );
     }
     canvas.drawOval(
