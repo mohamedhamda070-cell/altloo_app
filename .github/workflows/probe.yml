@@ -1,0 +1,36 @@
+name: probe-apk
+on:
+  push:
+    branches: [probe]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Signing key
+        env:
+          KS_B64: ${{ secrets.KS_B64 }}
+          KS_PASS: ${{ secrets.KS_PASS }}
+        run: |
+          echo "$KS_B64" | base64 -d > probe/app/altloo-probe.jks
+          printf 'storeFile=altloo-probe.jks\npass=%s\n' "$KS_PASS" > probe/key.properties
+      - name: Build
+        run: cd probe && gradle assembleRelease --no-daemon
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp probe/app/build/outputs/apk/release/app-release.apk altloo-probe.apk
+          ls -l altloo-probe.apk
+          gh release delete probe -y --cleanup-tag || true
+          gh release create probe altloo-probe.apk --title "altloo probe" --notes "install test"
