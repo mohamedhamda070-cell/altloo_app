@@ -61,7 +61,7 @@ class RoomMusic {
 void hostMusicSheet(BuildContext context, String roomId, bool playing, {bool host = true}) {
   showModalBottomSheet(
     context: context,
-    backgroundColor: const Color(0xFF1B1109),
+    backgroundColor: Colors.transparent,
     useRootNavigator: true,
     isScrollControlled: true,
     builder: (ctx) => _MusicList(roomId: roomId, playing: playing, host: host, outer: context),
@@ -91,11 +91,13 @@ class _MusicListState extends State<_MusicList> {
     if (demo) {
       setState(() {
         loading = false;
-        songs = [
-          {'id': '1', 'title': 'أغنية الصباح', 'url': ''},
-          {'id': '2', 'title': 'ليالي القاهرة', 'url': ''},
-          {'id': '3', 'title': 'سهرة الغرفة', 'url': ''},
-        ];
+        songs = Uri.base.queryParameters['mempty'] == '1'
+            ? []
+            : [
+                {'id': '1', 'title': 'أغنية الصباح', 'url': ''},
+                {'id': '2', 'title': 'ليالي القاهرة', 'url': ''},
+                {'id': '3', 'title': 'سهرة الغرفة', 'url': ''},
+              ];
       });
       return;
     }
@@ -121,63 +123,124 @@ class _MusicListState extends State<_MusicList> {
     }
   }
 
+  Future<void> _add() async {
+    Navigator.pop(context);
+    await _pickAndAdd(widget.outer, widget.roomId);
+  }
+
+  Future<void> _stop() async {
+    Navigator.pop(context);
+    if (demo) return;
+    try {
+      await Supabase.instance.client.rpc('room_music', params: {'p_room': widget.roomId, 'p_url': '', 'p_title': '', 'p_on': false});
+    } catch (_) {}
+  }
+
+  Widget _emptyState() => Padding(
+        padding: const EdgeInsets.fromLTRB(18, 6, 18, 22),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.card_giftcard, size: 92, color: gold.withOpacity(.85)),
+          const SizedBox(height: 12),
+          const Text('هذه القائمة لا تحتوي على أغانٍ', style: TextStyle(color: Colors.white70, fontSize: 15)),
+          const SizedBox(height: 18),
+          if (widget.host)
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(26),
+                  gradient: const LinearGradient(colors: [Color(0xFFFFD36B), Color(0xFFE0A32A)]),
+                  boxShadow: [BoxShadow(color: gold.withOpacity(.35), blurRadius: 14, offset: const Offset(0, 4))],
+                ),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(26),
+                  onTap: _add,
+                  child: const Center(
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Text('إضافة موسيقى', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 17)),
+                      SizedBox(width: 8),
+                      Icon(Icons.music_note, color: Colors.black, size: 22),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+        ]),
+      );
+
   @override
   Widget build(BuildContext context) {
     return Directionality(
       textDirection: TextDirection.rtl,
-      child: SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * .7),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const ListTile(title: Text('🎵 قايمة أغاني الغرفة', style: TextStyle(color: gold, fontWeight: FontWeight.bold))),
-            if (widget.host)
-              ListTile(
-                leading: const Icon(Icons.upload_file, color: gold),
-                title: const Text('ضيف أغنية من الموبايل (mp3، لحد 15 ميجا)'),
-                onTap: () async {
-                  Navigator.pop(context);
-                  await _pickAndAdd(widget.outer, widget.roomId);
-                },
-              ),
-            if (widget.playing)
-              ListTile(
-                leading: const Icon(Icons.stop_circle, color: Colors.redAccent),
-                title: const Text('وقف الموسيقى'),
-                onTap: () async {
-                  Navigator.pop(context);
-                  if (demo) return;
-                  try {
-                    await Supabase.instance.client.rpc('room_music', params: {'p_room': widget.roomId, 'p_url': '', 'p_title': '', 'p_on': false});
-                  } catch (_) {}
-                },
-              ),
-            const Divider(height: 1),
-            if (loading) const Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()),
-            if (!loading && songs.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('القايمة فاضية', style: TextStyle(color: Colors.white54))),
-            Flexible(
-              child: ListView(shrinkWrap: true, children: [
-                for (final s in songs)
-                  ListTile(
-                    leading: const Icon(Icons.play_circle_fill, color: gold),
-                    title: Text('${s['title']}'),
-                    onTap: () => _play(s),
-                    trailing: widget.host
-                        ? IconButton(
-                            icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                            onPressed: () async {
-                              if (!demo) {
-                                try {
-                                  await Supabase.instance.client.rpc('delete_room_song', params: {'p_id': s['id']});
-                                } catch (_) {}
-                              }
-                              setState(() => songs.remove(s));
-                            },
-                          )
-                        : null,
+      child: Container(
+        decoration: const BoxDecoration(
+          color: Color(0xFF1C1814),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * .72),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Container(width: 46, height: 4, margin: const EdgeInsets.only(top: 10), decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2))),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
+                child: Row(children: [
+                  IconButton(icon: const Icon(Icons.add, color: gold, size: 28), onPressed: widget.host ? _add : null),
+                  Expanded(
+                    child: Text('الموسيقى (${songs.length})',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 18)),
                   ),
-              ]),
-            ),
-          ]),
+                  IconButton(icon: const Icon(Icons.search, color: gold), onPressed: () {}),
+                ]),
+              ),
+              if (widget.playing)
+                ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.stop_circle, color: Colors.redAccent),
+                  title: const Text('وقف الموسيقى', style: TextStyle(color: Colors.white)),
+                  onTap: _stop,
+                ),
+              if (loading)
+                const Padding(padding: EdgeInsets.all(28), child: CircularProgressIndicator())
+              else if (songs.isEmpty)
+                _emptyState()
+              else
+                Flexible(
+                  child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(12, 4, 12, 18), children: [
+                    for (final s in songs)
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF2A241E),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: gold.withOpacity(.25)),
+                        ),
+                        child: ListTile(
+                          leading: const Icon(Icons.play_circle_fill, color: gold),
+                          title: Text('${s['title']}', style: const TextStyle(color: Colors.white)),
+                          onTap: () => _play(s),
+                          trailing: widget.host
+                              ? IconButton(
+                                  icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                                  onPressed: () async {
+                                    if (!demo) {
+                                      try {
+                                        await Supabase.instance.client.rpc('delete_room_song', params: {'p_id': s['id']});
+                                      } catch (_) {}
+                                    }
+                                    setState(() => songs.remove(s));
+                                  },
+                                )
+                              : null,
+                        ),
+                      ),
+                  ]),
+                ),
+            ]),
+          ),
         ),
       ),
     );

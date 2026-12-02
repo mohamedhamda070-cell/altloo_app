@@ -99,6 +99,8 @@ class _RoomScreenState extends State<RoomScreen> {
       if (inv == 'slot') { _micOn = true; WidgetsBinding.instance.addPostFrameCallback((_) => _slotTap(11)); }
       if (inv == 'sheet') WidgetsBinding.instance.addPostFrameCallback((_) => _inviteSheet(2));
       if (inv == 'prompt') WidgetsBinding.instance.addPostFrameCallback((_) => _inviteReceived({'name': 'سهرة الشلة', 'payload': {'idx': 2}}));
+      if (inv == 'tools') WidgetsBinding.instance.addPostFrameCallback((_) => _toolsSheet());
+      if (inv == 'music') WidgetsBinding.instance.addPostFrameCallback((_) => hostMusicSheet(context, widget.roomId, false));
       if (const bool.fromEnvironment('DEMO_PIN')) WidgetsBinding.instance.addPostFrameCallback((_) => _askPin('الغرفة دي مقفولة. اكتب الباسورد'));
     } else {
       _connect();
@@ -1263,18 +1265,28 @@ class _RoomScreenState extends State<RoomScreen> {
     _rpc('room_tool', {'p_room': widget.roomId, 'p_kind': k, 'p_val': v}, ok);
   }
 
-  Widget _toolTile(IconData ic, String label, VoidCallback f, {bool on = false}) => InkWell(
+  Widget _toolTile(IconData ic, String label, VoidCallback f, {bool on = false, bool toggle = false}) => InkWell(
         onTap: f,
+        borderRadius: BorderRadius.circular(16),
         child: SizedBox(
-          width: 78,
+          width: 84,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
+            SizedBox(
+              height: 24,
+              child: toggle
+                  ? Transform.scale(
+                      scale: .62,
+                      child: Switch(value: on, onChanged: (_) => f(), activeThumbColor: gold, activeTrackColor: gold.withOpacity(.45), inactiveThumbColor: Colors.white70, inactiveTrackColor: Colors.white24),
+                    )
+                  : null,
+            ),
             Container(
               width: 54, height: 54,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: on ? gold : Colors.white12),
+              decoration: BoxDecoration(shape: BoxShape.circle, color: on ? gold : const Color(0xFF4B4640)),
               child: Icon(ic, color: on ? Colors.black : Colors.white, size: 26),
             ),
             const SizedBox(height: 6),
-            Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, color: Colors.white70)),
+            Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, color: Colors.white, height: 1.15)),
           ]),
         ),
       );
@@ -1282,7 +1294,8 @@ class _RoomScreenState extends State<RoomScreen> {
   void _toolsSheet() {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF1B1109),
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
       useRootNavigator: true,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) {
@@ -1293,28 +1306,35 @@ class _RoomScreenState extends State<RoomScreen> {
 
           return Directionality(
             textDirection: TextDirection.rtl,
-            child: SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  const Text('أدوات الغرفة', style: TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 18)),
-                  const SizedBox(height: 16),
-                  Wrap(spacing: 10, runSpacing: 16, alignment: WrapAlignment.start, children: [
-                    _toolTile(_speakerOn ? Icons.volume_up : Icons.volume_off, 'كتم الغرفة', () => both(_toggleSpeaker), on: !_speakerOn),
-                    _toolTile(Icons.auto_awesome, 'تعطيل المؤثرات', () => both(() => setState(() => _fxOff = !_fxOff)), on: _fxOff),
-                    _toolTile(Icons.emoji_events, 'إخفاء جوائز الغرف الأخرى', () => both(() => hidePrizes = !hidePrizes), on: hidePrizes),
-                    if (_roomOwner || _appOwner || demo) _toolTile(_roomLocked ? Icons.lock : Icons.lock_open, _roomLocked ? 'افتح الغرفة' : 'قفل بباسورد', () { Navigator.pop(ctx); _lockWithPin(); }, on: _roomLocked),
-                    _toolTile(Icons.emoji_events_outlined, 'داعمو الغرفة', () { Navigator.pop(ctx); Navigator.push(context, MaterialPageRoute(builder: (_) => RankingPanel(kind: 'support', roomId: widget.roomId))); }),
-                    _toolTile(Icons.back_hand, 'تصفيق', () { Navigator.pop(ctx); if (!demo) _rpc('room_effect', {'p_room': widget.roomId, 'p_kind': 'clap'}, '👏'); }),
-                    _toolTile(Icons.celebration, 'هتاف', () { Navigator.pop(ctx); if (!demo) _rpc('room_effect', {'p_room': widget.roomId, 'p_kind': 'cheer'}, '🎉'); }),
-                    _toolTile(Icons.sentiment_very_satisfied, 'ضحك', () { Navigator.pop(ctx); if (!demo) _rpc('room_effect', {'p_room': widget.roomId, 'p_kind': 'laugh'}, '😂'); }),
-                    if (_host) _toolTile(Icons.settings, 'إعدادات الغرفة', () { Navigator.pop(ctx); Navigator.push(context, MaterialPageRoute(builder: (_) => RoomSettingsScreen(roomId: widget.roomId))); }),
-                    if (_host) _toolTile(Icons.cleaning_services, 'مسح الدردشة', () { Navigator.pop(ctx); _tool('clear_chat', 0, 'اتمسحت الدردشة'); }),
-                    if (_host) _toolTile(Icons.favorite_border, 'مسح الجاذبية', () { Navigator.pop(ctx); _tool('clear_charm', 0, 'اتصفّرت الجاذبية'); }),
-                  ]),
-                  if (_host) ...[
+            child: Container(
+              decoration: const BoxDecoration(
+                color: Color(0xFF1C1814),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 10, 8, 18),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Container(width: 46, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2))),
+                    const SizedBox(height: 14),
+                    const Text('أدوات الغرفة', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 19)),
                     const SizedBox(height: 18),
-                    const Align(alignment: Alignment.centerRight, child: Text('سمة الغرفة', style: TextStyle(color: Colors.white70))),
+                    Wrap(spacing: 2, runSpacing: 18, alignment: WrapAlignment.center, children: [
+                      _toolTile(_speakerOn ? Icons.volume_up : Icons.volume_off, 'كتم الغرفة', () => both(_toggleSpeaker), on: !_speakerOn),
+                      _toolTile(Icons.back_hand, 'تصفيق', () { Navigator.pop(ctx); if (!demo) _rpc('room_effect', {'p_room': widget.roomId, 'p_kind': 'clap'}, '👏'); }),
+                      _toolTile(Icons.celebration, 'هتاف', () { Navigator.pop(ctx); if (!demo) _rpc('room_effect', {'p_room': widget.roomId, 'p_kind': 'cheer'}, '🎉'); }),
+                      _toolTile(Icons.sentiment_very_satisfied, 'ضحك', () { Navigator.pop(ctx); if (!demo) _rpc('room_effect', {'p_room': widget.roomId, 'p_kind': 'laugh'}, '😂'); }),
+                      _toolTile(_roomLocked ? Icons.lock : Icons.lock_open, _roomLocked ? 'افتح الغرفة' : 'قفل', () { Navigator.pop(ctx); _lockWithPin(); }, on: _roomLocked),
+                      _toolTile(Icons.emoji_events, 'إخفاء جوائز الغرف الأخرى', () => both(() => hidePrizes = !hidePrizes), on: hidePrizes, toggle: true),
+                      _toolTile(Icons.auto_awesome, 'تعطيل المؤثرات', () => both(() => setState(() => _fxOff = !_fxOff)), on: _fxOff, toggle: true),
+                      _toolTile(Icons.emoji_events_outlined, 'داعمو الغرفة', () { Navigator.pop(ctx); Navigator.push(context, MaterialPageRoute(builder: (_) => RankingPanel(kind: 'support', roomId: widget.roomId))); }),
+                      if (_host) _toolTile(Icons.settings, 'إعدادات الغرفة', () { Navigator.pop(ctx); Navigator.push(context, MaterialPageRoute(builder: (_) => RoomSettingsScreen(roomId: widget.roomId))); }),
+                      if (_host) _toolTile(Icons.cleaning_services, 'مسح الدردشة', () { Navigator.pop(ctx); _tool('clear_chat', 0, 'اتمسحت الدردشة'); }),
+                      if (_host) _toolTile(Icons.favorite_border, 'مسح الجاذبية', () { Navigator.pop(ctx); _tool('clear_charm', 0, 'اتصفّرت الجاذبية'); }),
+                    ]),
+                    const SizedBox(height: 18),
+                    const Align(alignment: Alignment.centerRight, child: Padding(padding: EdgeInsets.only(right: 8), child: Text('سمة الغرفة', style: TextStyle(color: Colors.white70, fontSize: 12)))),
                     const SizedBox(height: 8),
                     Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
                       for (var i = 0; i < _themes.length; i++)
@@ -1326,8 +1346,8 @@ class _RoomScreenState extends State<RoomScreen> {
                           ),
                         ),
                     ]),
-                  ],
-                ]),
+                  ]),
+                ),
               ),
             ),
           );
