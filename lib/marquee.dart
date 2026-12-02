@@ -6,6 +6,10 @@ import 'main.dart' show demo, gold;
 /// Set from the room tools sheet: hide prizes from other rooms.
 bool hidePrizes = false;
 
+/// True while a marquee entry is on screen, so the app shell can reserve
+/// space for it instead of letting it overlap page headers.
+final ValueNotifier<bool> marqueeOn = ValueNotifier<bool>(false);
+
 /// Scrolling gold bar at the top of the whole app. Shown to everyone when
 /// someone sends a custom gift, a very large gift, or wins the top lucky tier.
 class MarqueeBar extends StatefulWidget {
@@ -71,14 +75,17 @@ class _MarqueeBarState extends State<MarqueeBar> with SingleTickerProviderStateM
     if (!mounted) return;
     if (_q.isEmpty) {
       setState(() => _cur = null);
+      marqueeOn.value = false;
       return;
     }
     setState(() => _cur = _q.removeAt(0));
+    marqueeOn.value = true;
     _c.forward(from: 0);
   }
 
   @override
   void dispose() {
+    marqueeOn.value = false;
     _auth?.cancel();
     _ch?.unsubscribe();
     _c.dispose();

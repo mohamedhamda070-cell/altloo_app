@@ -126,7 +126,18 @@ class AltlooApp extends StatelessWidget {
           ),
         ),
         CustomPaint(painter: _PatternPainter()),
-        child ?? const SizedBox(),
+        ValueListenableBuilder<bool>(
+          valueListenable: marqueeOn,
+          builder: (ctx, on, c) {
+            if (!on || c == null) return c ?? const SizedBox();
+            final mq = MediaQuery.of(ctx);
+            return MediaQuery(
+              data: mq.copyWith(padding: mq.padding.copyWith(top: mq.padding.top + 62)),
+              child: c,
+            );
+          },
+          child: child ?? const SizedBox(),
+        ),
         const MarqueeBar(),
       ]),
       home: const Gate(),
@@ -291,7 +302,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _load();
-    WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) showPromoPopup(context); });
+    WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted && Uri.base.queryParameters['nopromo'] != '1') showPromoPopup(context); });
   }
 
   Future<void> _load() async {
