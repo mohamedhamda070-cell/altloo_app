@@ -30,7 +30,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp probe/app/build/outputs/apk/release/app-release.apk altloo-probe.apk
-          ls -l altloo-probe.apk
-          gh release delete probe -y --cleanup-tag || true
-          gh release create probe altloo-probe.apk --title "altloo probe" --notes "install test"
+          cp probe/app/build/outputs/apk/release/app-release.apk altloo-probe2.apk
+          ls -l altloo-probe2.apk
+          gh release delete probe2 -y --cleanup-tag || true
+          gh release create probe2 altloo-probe2.apk --title "altloo probe2" --notes "install test"

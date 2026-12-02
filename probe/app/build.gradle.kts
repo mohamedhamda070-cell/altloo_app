@@ -9,10 +9,10 @@ val ksProps = Properties().apply {
 }
 
 android {
-    namespace = "com.altloo.probe"
+    namespace = "com.altloo.altloo_app"
     compileSdk = 34
     defaultConfig {
-        applicationId = "com.altloo.probe"
+        applicationId = "com.altloo.altloo_app"
         minSdk = 24
         targetSdk = 34
         versionCode = 1
