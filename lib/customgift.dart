@@ -171,7 +171,8 @@ final Map<String, Map> _mediaCache = {};
 /// Plays the keyed clip (transparent animated image + sound) over the room.
 class CustomGiftFx extends StatefulWidget {
   final String giftId;
-  const CustomGiftFx({super.key, required this.giftId});
+  final String? demoUrl;
+  const CustomGiftFx({super.key, required this.giftId, this.demoUrl});
   @override
   State<CustomGiftFx> createState() => _CustomGiftFxState();
 }
@@ -188,7 +189,7 @@ class _CustomGiftFxState extends State<CustomGiftFx> {
   }
 
   Future<void> _load() async {
-    var m = _mediaCache[widget.giftId];
+    var m = widget.demoUrl == null ? _mediaCache[widget.giftId] : <String, dynamic>{'webp_url': widget.demoUrl, 'audio_url': ''};
     if (m == null) {
       try {
         final r = await _c.from('custom_gifts').select('webp_url,audio_url').eq('gift_id', widget.giftId).eq('status', 'ready').maybeSingle();

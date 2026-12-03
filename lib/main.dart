@@ -170,6 +170,7 @@ class Gate extends StatelessWidget {
     if (demo && demoPage == 'hosts') return const HostAgencyScreen();
     if (demo && demoPage == 'profile') return const ProfileEditScreen();
     if (demo && demoPage == 'ludo') return const LudoScreen(demo: true);
+    if (demo && demoPage == 'giftfx') return Stack(children: [const RoomScreen(roomId: 'x', name: 'سهرة الشلة', seats: 15), CustomGiftFx(giftId: 'demo', demoUrl: Uri.base.queryParameters['u'])]);
     if (demo && demoPage == 'games') return Scaffold(appBar: AppBar(title: const Text('ألعاب')), body: const GamesScreen());
     if (demo && demoPage == 'platformer') return const PlatformerGame();
     if (demo && demoPage == 'runner') return const RunnerGame();

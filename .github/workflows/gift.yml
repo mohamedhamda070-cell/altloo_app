@@ -25,7 +25,7 @@ jobs:
           HEX=$(ffmpeg -v error -i raw.mp4 -frames:v 1 -vf "crop=8:8:0:0,scale=1:1,format=rgb24" -f rawvideo - | xxd -p | head -c 6)
           case "$HEX" in ??????) ;; *) HEX=00ff00;; esac
           echo "key=$HEX"
-          ffmpeg -v error -y -t 10 -i raw.mp4 -an -vf "fps=12,scale=288:-2,colorkey=0x$HEX:0.30:0.12,despill=type=green,format=rgba" -c:v libwebp -lossless 0 -quality 60 -loop 1 "$GID.webp"
+          ffmpeg -v error -y -t 10 -i raw.mp4 -an -vf "fps=24,scale=640:-2,colorkey=0x$HEX:0.30:0.12,despill=type=green,format=rgba" -c:v libwebp -lossless 0 -quality 80 -loop 1 "$GID.webp"
           HAS_AUDIO=$(ffprobe -v error -select_streams a -show_entries stream=index -of csv=p=0 raw.mp4 | head -1)
           if [ -n "$HAS_AUDIO" ]; then ffmpeg -v error -y -t 10 -i raw.mp4 -vn -c:a libmp3lame -b:a 96k "$GID.mp3"; fi
           ls -la
