@@ -168,8 +168,12 @@ class _RoomScreenState extends State<RoomScreen> {
       await dlog('room: token ok');
       final data = res.data as Map;
       try {
-        final w = await c.from('wallets').select().eq('user_id', c.auth.currentUser!.id).single();
-        _coins = (w['balance'] as num).toInt();
+        try {
+          final w = await c.from('wallets').select().eq('user_id', c.auth.currentUser!.id).single();
+          _coins = (w['balance'] as num).toInt();
+        } catch (e) {
+          dlog('wallet read: $e');
+        }
         final p = await c.from('profiles').select('role,public_id').eq('id', c.auth.currentUser!.id).single();
         _admin = p['role'] == 'owner' || p['role'] == 'admin';
         _appOwner = p['role'] == 'owner';
@@ -188,7 +192,9 @@ class _RoomScreenState extends State<RoomScreen> {
           final op = await c.from('profiles').select('public_id').eq('id', r['owner_id']).single();
           _ownerPid = (op['public_id'] as num).toInt();
         } catch (_) {}
-      } catch (_) {}
+      } catch (e) {
+        dlog('identity load: $e');
+      }
       if (_lockedOut) {
         if (mounted) setState(() => _status = 'الغرفة مقفولة');
         await Future.delayed(const Duration(milliseconds: 300));
@@ -631,25 +637,30 @@ class _RoomScreenState extends State<RoomScreen> {
                 Text('مايك ${i + 1}${locked ? ' (مقفول)' : ''}', style: const TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 16)),
               ]),
             ),
-            if (!locked || _host)
-              _micRow(Icons.mic, _micOn ? 'انقل نفسك هنا' : 'الصعود إلى المايك', () {
+            if (_host && locked)
+              _micRow(Icons.lock_open, 'فتح المايك', () {
                 Navigator.pop(ctx);
+                if (!demo) _rpc('set_seat_lock', {'p_room': widget.roomId, 'p_idx': i, 'p_locked': false}, 'اتفتح المايك');
+              }),
+            if (!locked || _host)
+              _micRow(Icons.mic, _micOn ? 'انقل نفسك هنا' : 'الطلوع على المايك', () async {
+                Navigator.pop(ctx);
+                if (locked && _host && !demo) {
+                  try {
+                    await Supabase.instance.client.rpc('set_seat_lock', params: {'p_room': widget.roomId, 'p_idx': i, 'p_locked': false});
+                  } catch (_) {}
+                }
                 _sitAt(i);
               }),
             if (_host)
-              _micRow(locked ? Icons.lock_open : Icons.lock, locked ? 'فتح' : 'قفل', () {
-                Navigator.pop(ctx);
-                if (!demo) _rpc('set_seat_lock', {'p_room': widget.roomId, 'p_idx': i, 'p_locked': !locked}, locked ? 'اتفتح' : 'اتقفل');
-              }),
-            if (_host)
-              _micRow(muted ? Icons.volume_up : Icons.mic_off, muted ? 'إلغاء الكتم' : 'كتم', () {
-                Navigator.pop(ctx);
-                _toggleSeatMute(i);
-              }),
-            if (_host && !locked)
-              _micRow(Icons.person_add_alt_1, 'دعوة', () {
+              _micRow(Icons.person_add_alt_1, 'دعوة للمايك', () {
                 Navigator.pop(ctx);
                 _inviteSheet(i);
+              }),
+            if (_host && !locked)
+              _micRow(Icons.lock, 'قفل المايك', () {
+                Navigator.pop(ctx);
+                if (!demo) _rpc('set_seat_lock', {'p_room': widget.roomId, 'p_idx': i, 'p_locked': true}, 'اتقفل المايك');
               }),
             if (!_host && locked)
               const Padding(
@@ -712,11 +723,12 @@ class _RoomScreenState extends State<RoomScreen> {
     showModalBottomSheet(
       context: context,
       backgroundColor: const Color(0xFF1B1109),
+      isScrollControlled: true,
       useRootNavigator: true,
       builder: (ctx) => Directionality(
         textDirection: TextDirection.rtl,
         child: SafeArea(
-          child: ListView(shrinkWrap: true, children: [
+          child: ListView(shrinkWrap: true, padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom), children: [
             ListTile(title: Text('ادعي حد لمايك ${idx + 1}', style: const TextStyle(color: gold, fontWeight: FontWeight.bold))),
             if (people.isEmpty) const ListTile(title: Text('مفيش حد تاني في الغرفة', style: TextStyle(color: Colors.white60))),
             for (final x in people)
@@ -730,6 +742,18 @@ class _RoomScreenState extends State<RoomScreen> {
                   if (pid != null) _rpc('invite_to_seat', {'p_room': widget.roomId, 'p_idx': idx, 'p_public_id': pid}, 'الدعوة اتبعتت');
                 },
               ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+              child: TextField(
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(hintText: 'أو اكتب ID الصديق واضغط إرسال', isDense: true, border: OutlineInputBorder()),
+                onSubmitted: (v) {
+                  Navigator.pop(ctx);
+                  final pid = int.tryParse(v.trim());
+                  if (pid != null) _rpc('invite_to_seat', {'p_room': widget.roomId, 'p_idx': idx, 'p_public_id': pid}, 'الدعوة اتبعتت');
+                },
+              ),
+            ),
           ]),
         ),
       ),
@@ -978,6 +1002,7 @@ class _RoomScreenState extends State<RoomScreen> {
       await Supabase.instance.client.rpc(fn, params: p);
       _msg(ok);
     } catch (e) {
+      dlog('rpc $fn: $e');
       _msg('مينفعش: ${e.toString().length > 80 ? e.toString().substring(0, 80) : e}');
     }
   }
@@ -1009,6 +1034,24 @@ class _RoomScreenState extends State<RoomScreen> {
                 onTap: () {
                   Navigator.pop(ctx);
                   _leaveSeat();
+                },
+              ),
+            if (_host && idx != null)
+              ListTile(
+                leading: Icon((_seatMuted[idx] == true) ? Icons.volume_up : Icons.mic_off, color: gold),
+                title: Text((_seatMuted[idx] == true) ? 'إلغاء كتم المايك' : 'كتم المايك'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _toggleSeatMute(idx);
+                },
+              ),
+            if (_host && idx != null)
+              ListTile(
+                leading: const Icon(Icons.lock, color: gold),
+                title: const Text('قفل المايك (بينزل اللي عليه)'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  if (!demo) _rpc('set_seat_lock', {'p_room': widget.roomId, 'p_idx': idx, 'p_locked': true}, 'اتقفل المايك');
                 },
               ),
             if (_host && !s.isMe)
