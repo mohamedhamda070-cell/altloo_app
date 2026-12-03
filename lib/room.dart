@@ -263,6 +263,10 @@ class _RoomScreenState extends State<RoomScreen> {
       final old = await c.from('room_events').select().eq('room_id', widget.roomId).order('id', ascending: false).limit(40);
       for (final e in old.reversed) {
         _ingest(Map.from(e), animate: false);
+        final ep = e['payload'];
+        if (e['kind'] == 'tool' && ep is Map && '${ep['k']}' == 'clear_chat' && mounted) {
+          setState(() => _events.removeWhere((x) => x['kind'] == 'chat'));
+        }
       }
       for (final e in old) {
         if (e['kind'] == 'music') {
