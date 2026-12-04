@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -84,6 +85,7 @@ class _RoomScreenState extends State<RoomScreen> {
   final Map<String, Map> _prof = {}; // public_id -> profile row
   final Map<String, int> _charm = {}; // public_id -> gift coins received
   final List<Map> _flyers = [];
+  final List<int> _luckyBadges = [];
   final List<Map> _entries = [];
   final List<Map> _custom = [];
   Map? _banner;
@@ -152,6 +154,10 @@ class _RoomScreenState extends State<RoomScreen> {
       {'id': 4, 'kind': 'gift', 'name': 'أحمد', 'payload': {'gift_name': 'تاج النخبة', 'icon': 'crown', 'qty': 1, 'to_name': 'سارة', 'total': 20000, 'payout': 0, 'mult': 0, 'to_id': 10021}},
     ]);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (Uri.base.queryParameters['fx'] == 'lucky') {
+        _fx({'id': 98, 'kind': 'gift', 'name': 'أحمد', 'payload': {'gift_id': 'ig_cola', 'gift_name': 'كولا V7', 'icon': 'img', 'qty': 1, 'to_name': 'سارة', 'total': 50, 'payout': 0, 'bonus': 10, 'mult': 3, 'to_id': 10021}});
+        return;
+      }
       _fx({'id': 99, 'kind': 'gift', 'name': 'أحمد', 'payload': {'gift_name': 'تاج النخبة', 'icon': 'crown', 'qty': 3, 'to_name': 'سارة', 'total': 60000, 'payout': 0, 'mult': 0, 'to_id': 10021}});
     });
   }
@@ -395,6 +401,13 @@ class _RoomScreenState extends State<RoomScreen> {
       setState(() => _custom.add({'k': ck, 'g': '${p['gift_id']}'}));
       Timer(const Duration(milliseconds: 11500), () {
         if (mounted) setState(() => _custom.removeWhere((f) => f['k'] == ck));
+      });
+    }
+    if (((p['bonus'] ?? 0) as num) > 0 && _luckyBadges.length < 4) {
+      final bk = _fxKey++;
+      setState(() => _luckyBadges.add(bk));
+      Timer(Duration(milliseconds: demo ? 600000 : 2400), () {
+        if (mounted) setState(() => _luckyBadges.remove(bk));
       });
     }
     final key = _fxKey++;
@@ -970,13 +983,14 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 
   List<GiftTarget> _targets() {
+    final mics = {for (final s in _seats) s.id};
     if (demo) {
-      return [for (final s in _seats) if (!s.isMe) GiftTarget(s.id, s.name)];
+      return [for (final s in _seats) if (!s.isMe) GiftTarget(s.id, s.name, onMic: true)];
     }
     return [
       for (final p in _room?.remoteParticipants.values ?? <lk.RemoteParticipant>[])
-        GiftTarget(p.identity, p.name.isEmpty ? p.identity : p.name),
-      if (_room?.localParticipant != null) GiftTarget(_room!.localParticipant!.identity, 'أنا (هدية لنفسي)'),
+        GiftTarget(p.identity, p.name.isEmpty ? p.identity : p.name, onMic: mics.contains(p.identity)),
+      if (_room?.localParticipant != null) GiftTarget(_room!.localParticipant!.identity, 'أنا (هدية لنفسي)', onMic: mics.contains(_room!.localParticipant!.identity)),
     ];
   }
 
@@ -1322,6 +1336,7 @@ class _RoomScreenState extends State<RoomScreen> {
           for (final f in _entries) (Map.from((f['e'] as Map)['payload'] ?? {}))['fx'] != null ? FxEntrance(key: ValueKey('e${f['k']}'), e: f['e'] as Map) : _Entrance(key: ValueKey('e${f['k']}'), e: f['e'] as Map),
           for (final f in _custom) CustomGiftFx(key: ValueKey('c${f['k']}'), giftId: f['g'] as String),
           for (final f in _flyers) _GiftFlyer(key: ValueKey(f['k']), e: f['e'] as Map),
+          for (final b in _luckyBadges) LuckyBadgeSpread(key: ValueKey('lb$b')),
           if (_banner != null) _GoldBanner(key: ValueKey('b${_banner!['k']}'), e: _banner!['e'] as Map),
           if (_rocketFx) RocketFlight(level: _rkLevel, onDone: () => setState(() => _rocketFx = false)),
         ]),
@@ -1789,6 +1804,80 @@ class _Entrance extends StatelessWidget {
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+
+/// Our own lucky badge: small gold seal with "10". Pops up and spreads outward.
+class LuckyBadge extends StatelessWidget {
+  final double size;
+  const LuckyBadge({super.key, this.size = 30});
+  @override
+  Widget build(BuildContext context) => SizedBox(width: size, height: size, child: CustomPaint(painter: _LuckyBadgePainter(), child: Center(child: Text('10', style: TextStyle(color: const Color(0xFFFFE08A), fontWeight: FontWeight.bold, fontSize: size * .3)))));
+}
+
+class _LuckyBadgePainter extends CustomPainter {
+  @override
+  void paint(Canvas c, Size s) {
+    final ctr = s.center(Offset.zero);
+    final R = s.width / 2 * .95;
+    final path = Path();
+    for (var i = 0; i < 20; i++) {
+      final rr = i.isEven ? R : R * .8;
+      final a = math.pi * i / 10 - math.pi / 2;
+      final pt = ctr + Offset(rr * math.cos(a), rr * math.sin(a));
+      i == 0 ? path.moveTo(pt.dx, pt.dy) : path.lineTo(pt.dx, pt.dy);
+    }
+    path.close();
+    c.drawPath(path, Paint()..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFE08A), Color(0xFFC8891E)]).createShader(Offset.zero & s));
+    c.drawPath(path, Paint()..style = PaintingStyle.stroke..strokeWidth = s.width * .03..color = const Color(0xFF5A3A0E)..strokeJoin = StrokeJoin.round);
+    c.drawCircle(ctr, R * .58, Paint()..color = const Color(0xFF3A2812));
+    c.drawCircle(ctr, R * .58, Paint()..style = PaintingStyle.stroke..strokeWidth = s.width * .025..color = const Color(0xFFFFF2C0));
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter o) => false;
+}
+
+class LuckyBadgeSpread extends StatefulWidget {
+  const LuckyBadgeSpread({super.key});
+  @override
+  State<LuckyBadgeSpread> createState() => _LuckyBadgeSpreadState();
+}
+
+class _LuckyBadgeSpreadState extends State<LuckyBadgeSpread> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200), value: demo ? .5 : 0);
+  @override
+  void initState() {
+    super.initState();
+    if (!demo) _c.forward();
+  }
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sz = MediaQuery.of(context).size;
+    return IgnorePointer(
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (_, __) {
+          final t = Curves.easeOut.transform(_c.value);
+          final op = demo ? 1.0 : _c.value < .7 ? 1.0 : (1 - (_c.value - .7) / .3);
+          return Stack(children: [
+            for (var i = 0; i < 7; i++)
+              Positioned(
+                left: sz.width / 2 - 14 + math.cos(i * math.pi * 2 / 7 - math.pi / 2) * t * sz.width * .38,
+                top: sz.height * .34 - 14 + math.sin(i * math.pi * 2 / 7 - math.pi / 2) * t * sz.height * .16,
+                child: Opacity(opacity: op.clamp(0, 1), child: Transform.scale(scale: .6 + .5 * t, child: const LuckyBadge(size: 28))),
+              ),
+          ]);
+        },
       ),
     );
   }

@@ -44,7 +44,8 @@ String fmt(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))
 
 class GiftTarget {
   final String publicId, name;
-  GiftTarget(this.publicId, this.name);
+  final bool onMic;
+  GiftTarget(this.publicId, this.name, {this.onMic = false});
 }
 
 class GiftSheet extends StatefulWidget {
@@ -80,6 +81,11 @@ class _GiftSheetState extends State<GiftSheet> {
   void dispose() {
     idle?.cancel();
     super.dispose();
+  }
+
+  bool _sameSet(Iterable<GiftTarget> l) {
+    final ids = {for (final t in l) t.publicId};
+    return ids.isNotEmpty && ids.length == targets.length && ids.every(targets.contains);
   }
 
   void _poke() {
@@ -218,7 +224,7 @@ class _GiftSheetState extends State<GiftSheet> {
                   ]),
                 ),
                 const Spacer(),
-                Text(targets.isEmpty ? 'الهدايا' : 'إرسال إلى ${targets.length} مايك',
+                Text(targets.isEmpty ? 'الهدايا' : 'إرسال إلى ${targets.length}',
                     style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: gold)),
               ]),
             ),
@@ -276,25 +282,36 @@ class _GiftSheetState extends State<GiftSheet> {
               height: 44,
               child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
                 const Center(child: Text('ابعت ل:  ', style: TextStyle(color: Colors.white70))),
+                if (widget.targets.any((t) => t.onMic))
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: ChoiceChip(
+                      label: const Text('كل اللي على المايك'),
+                      selected: _sameSet(widget.targets.where((t) => t.onMic)),
+                      showCheckmark: false,
+                      selectedColor: gold,
+                      labelStyle: TextStyle(color: _sameSet(widget.targets.where((t) => t.onMic)) ? Colors.black : Colors.white70),
+                      onSelected: (_) {
+                        setState(() => targets
+                          ..clear()
+                          ..addAll(widget.targets.where((t) => t.onMic).map((t) => t.publicId)));
+                        _poke();
+                      },
+                    ),
+                  ),
                 if (widget.targets.length > 1)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: ChoiceChip(
-                      label: const Text('الكل'),
-                      selected: targets.length == widget.targets.length,
+                      label: const Text('كل الغرفة'),
+                      selected: _sameSet(widget.targets),
                       showCheckmark: false,
                       selectedColor: gold,
-                      labelStyle: TextStyle(color: targets.length == widget.targets.length ? Colors.black : Colors.white70),
+                      labelStyle: TextStyle(color: _sameSet(widget.targets) ? Colors.black : Colors.white70),
                       onSelected: (_) {
-                        setState(() {
-                          if (targets.length == widget.targets.length) {
-                            targets.clear();
-                          } else {
-                            targets
-                              ..clear()
-                              ..addAll(widget.targets.map((t) => t.publicId));
-                          }
-                        });
+                        setState(() => targets
+                          ..clear()
+                          ..addAll(widget.targets.map((t) => t.publicId)));
                         _poke();
                       },
                     ),
