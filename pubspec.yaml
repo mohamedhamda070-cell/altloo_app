@@ -107,4 +107,4 @@ flutter:
 flutter_launcher_icons:
   android: true
   ios: false
-  image_path: assets/logo.jpg
+  image_path: assets/icon.png
