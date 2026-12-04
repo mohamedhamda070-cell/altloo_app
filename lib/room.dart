@@ -990,7 +990,7 @@ class _RoomScreenState extends State<RoomScreen> {
     return [
       for (final p in _room?.remoteParticipants.values ?? <lk.RemoteParticipant>[])
         GiftTarget(p.identity, p.name.isEmpty ? p.identity : p.name, onMic: mics.contains(p.identity)),
-      if (_room?.localParticipant != null) GiftTarget(_room!.localParticipant!.identity, 'أنا (هدية لنفسي)', onMic: mics.contains(_room!.localParticipant!.identity)),
+      if (_room?.localParticipant != null) GiftTarget(_room!.localParticipant!.identity, 'أنا', onMic: mics.contains(_room!.localParticipant!.identity), isMe: true),
     ];
   }
 

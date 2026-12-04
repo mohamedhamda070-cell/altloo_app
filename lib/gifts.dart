@@ -44,8 +44,8 @@ String fmt(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))
 
 class GiftTarget {
   final String publicId, name;
-  final bool onMic;
-  GiftTarget(this.publicId, this.name, {this.onMic = false});
+  final bool onMic, isMe;
+  GiftTarget(this.publicId, this.name, {this.onMic = false, this.isMe = false});
 }
 
 class GiftSheet extends StatefulWidget {
@@ -73,8 +73,18 @@ class _GiftSheetState extends State<GiftSheet> {
   @override
   void initState() {
     super.initState();
-    if (widget.targets.isNotEmpty) targets.add(widget.targets.first.publicId);
+    if (_pool.isNotEmpty) targets.add(_pool.first.publicId);
     _load();
+    if (demo) {
+      final q = Uri.base.queryParameters;
+      if (q['pick'] == '1') WidgetsBinding.instance.addPostFrameCallback((_) => Future.delayed(const Duration(milliseconds: 600), _pick));
+      if (q['confirm'] == '1') {
+        WidgetsBinding.instance.addPostFrameCallback((_) => Future.delayed(const Duration(milliseconds: 600), () {
+              setState(() => targets.addAll(_pool.map((t) => t.publicId)));
+              _send();
+            }));
+      }
+    }
   }
 
   @override
@@ -83,9 +93,99 @@ class _GiftSheetState extends State<GiftSheet> {
     super.dispose();
   }
 
+  List<GiftTarget> get _pool => widget.targets.where((t) => !t.isMe).toList();
+
   bool _sameSet(Iterable<GiftTarget> l) {
     final ids = {for (final t in l) t.publicId};
     return ids.isNotEmpty && ids.length == targets.length && ids.every(targets.contains);
+  }
+
+  Future<void> _pick() async {
+    final pool = _pool;
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF1B1109),
+      useRootNavigator: true,
+      builder: (_) => StatefulBuilder(builder: (ctx, setM) {
+        void both(VoidCallback f) {
+          setM(f);
+          setState(() {});
+        }
+
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: SafeArea(
+            child: SizedBox(
+              height: MediaQuery.of(ctx).size.height * .7,
+              child: Column(children: [
+                const SizedBox(height: 14),
+                Row(children: [
+                  const SizedBox(width: 16),
+                  Text('اختار مين يستلم (${targets.length} من ${pool.length})', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                  const Spacer(),
+                  TextButton(onPressed: () => both(() => targets..clear()..addAll(pool.map((t) => t.publicId))), child: const Text('الكل')),
+                  TextButton(onPressed: () => both(() => targets.clear()), child: const Text('مسح')),
+                ]),
+                Expanded(
+                  child: pool.isEmpty
+                      ? const Center(child: Text('مفيش حد تاني في الغرفة', style: TextStyle(color: Colors.white54)))
+                      : ListView(children: [
+                          for (final t in pool)
+                            CheckboxListTile(
+                              value: targets.contains(t.publicId),
+                              activeColor: gold,
+                              checkColor: Colors.black,
+                              title: Text(t.name),
+                              subtitle: Text(t.onMic ? 'على المايك' : 'في الغرفة', style: const TextStyle(color: Colors.white54, fontSize: 12)),
+                              secondary: Icon(t.onMic ? Icons.mic : Icons.person_outline, color: t.onMic ? gold : Colors.white38),
+                              onChanged: (v) => both(() => v == true ? targets.add(t.publicId) : targets.remove(t.publicId)),
+                            ),
+                        ]),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 14)),
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      child: Text(targets.isEmpty ? 'تم' : 'تم (${targets.length})'),
+                    ),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        );
+      }),
+    );
+    if (mounted) _poke();
+  }
+
+  Future<bool> _confirm(Gift g, int n, int total) async {
+    final left = coins - total;
+    final ok = await showDialog<bool>(
+      context: context,
+      useRootNavigator: true,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          backgroundColor: const Color(0xFF24170B),
+          title: const Text('تأكيد الإرسال'),
+          content: Text('هتبعت ${g.name} ×$qty لـ $n أشخاص.\nالسعر على كل واحد: ${fmt(g.price * qty)}\nالإجمالي اللي هيتخصم: ${fmt(total)}\nرصيدك بعدها: ${left < 0 ? 'مش كفاية' : fmt(left)}', style: const TextStyle(height: 1.6)),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('إلغاء')),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black),
+              onPressed: left < 0 ? null : () => Navigator.of(ctx).pop(true),
+              child: Text('أرسل (${fmt(total)})'),
+            ),
+          ],
+        ),
+      ),
+    );
+    return ok == true;
   }
 
   void _poke() {
@@ -149,8 +249,15 @@ class _GiftSheetState extends State<GiftSheet> {
   Future<void> _send() async {
     final g = sel;
     if (g == null || targets.isEmpty || busy) return;
-    final list = widget.targets.where((t) => targets.contains(t.publicId)).toList();
+    final list = _pool.where((t) => targets.contains(t.publicId)).toList();
     if (list.isEmpty) return;
+    final total = g.price * qty * list.length;
+    if (total > coins) {
+      setState(() => msg = 'رصيدك مش كفاية (الإجمالي ${fmt(total)})');
+      return;
+    }
+    if (list.length > 1 && !await _confirm(g, list.length, total)) return;
+    if (!mounted) return;
     if (demo) {
       setState(() {
         sends += 1;
@@ -193,9 +300,9 @@ class _GiftSheetState extends State<GiftSheet> {
       busy = false;
       if (sent > 0) {
         sends += 1;
-        msg = win > 0 ? 'كسبت ${fmt(win)} عملة! 🍀' : 'اتبعت لـ $sent مايك 🎉';
+        msg = win > 0 ? 'كسبت ${fmt(win)} عملة! 🍀' : 'اتبعت لـ $sent 🎉';
       }
-      if (err.isNotEmpty) msg = err;
+      if (err.isNotEmpty) msg = sent > 0 ? 'اتبعت لـ $sent وبعدين وقف: $err' : err;
     });
     if (sent > 0) _poke();
   }
@@ -224,7 +331,7 @@ class _GiftSheetState extends State<GiftSheet> {
                   ]),
                 ),
                 const Spacer(),
-                Text(targets.isEmpty ? 'الهدايا' : 'إرسال إلى ${targets.length}',
+                Text(targets.isEmpty ? 'الهدايا' : (sel == null ? 'إرسال إلى ${targets.length}' : 'إلى ${targets.length} · الإجمالي ${fmt(sel!.price * qty * targets.length)}'),
                     style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: gold)),
               ]),
             ),
@@ -282,41 +389,51 @@ class _GiftSheetState extends State<GiftSheet> {
               height: 44,
               child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
                 const Center(child: Text('ابعت ل:  ', style: TextStyle(color: Colors.white70))),
-                if (widget.targets.any((t) => t.onMic))
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: ActionChip(
+                    avatar: const Icon(Icons.group_add, size: 18, color: Colors.black),
+                    label: Text(targets.isEmpty ? 'اختار الأشخاص' : 'اختار الأشخاص (${targets.length})'),
+                    backgroundColor: gold,
+                    labelStyle: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
+                    onPressed: _pick,
+                  ),
+                ),
+                if (_pool.any((t) => t.onMic))
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: ChoiceChip(
                       label: const Text('كل اللي على المايك'),
-                      selected: _sameSet(widget.targets.where((t) => t.onMic)),
+                      selected: _sameSet(_pool.where((t) => t.onMic)),
                       showCheckmark: false,
                       selectedColor: gold,
-                      labelStyle: TextStyle(color: _sameSet(widget.targets.where((t) => t.onMic)) ? Colors.black : Colors.white70),
+                      labelStyle: TextStyle(color: _sameSet(_pool.where((t) => t.onMic)) ? Colors.black : Colors.white70),
                       onSelected: (_) {
                         setState(() => targets
                           ..clear()
-                          ..addAll(widget.targets.where((t) => t.onMic).map((t) => t.publicId)));
+                          ..addAll(_pool.where((t) => t.onMic).map((t) => t.publicId)));
                         _poke();
                       },
                     ),
                   ),
-                if (widget.targets.length > 1)
+                if (_pool.length > 1)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: ChoiceChip(
                       label: const Text('كل الغرفة'),
-                      selected: _sameSet(widget.targets),
+                      selected: _sameSet(_pool),
                       showCheckmark: false,
                       selectedColor: gold,
-                      labelStyle: TextStyle(color: _sameSet(widget.targets) ? Colors.black : Colors.white70),
+                      labelStyle: TextStyle(color: _sameSet(_pool) ? Colors.black : Colors.white70),
                       onSelected: (_) {
                         setState(() => targets
                           ..clear()
-                          ..addAll(widget.targets.map((t) => t.publicId)));
+                          ..addAll(_pool.map((t) => t.publicId)));
                         _poke();
                       },
                     ),
                   ),
-                for (final t in widget.targets)
+                for (final t in _pool)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: ChoiceChip(
@@ -337,7 +454,7 @@ class _GiftSheetState extends State<GiftSheet> {
                       },
                     ),
                   ),
-                if (widget.targets.isEmpty)
+                if (_pool.isEmpty)
                   const Center(child: Text('مفيش حد في الغرفة', style: TextStyle(color: Colors.white54))),
               ]),
             ),
