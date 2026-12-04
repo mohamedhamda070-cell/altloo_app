@@ -255,7 +255,7 @@ class _SignInScreenState extends State<SignInScreen> {
                   color: Colors.black,
                 ),
                 clipBehavior: Clip.antiAlias,
-                child: Image.asset('assets/logo.jpg', fit: BoxFit.cover),
+                child: Image.asset('assets/icon.png', fit: BoxFit.cover),
               ),
               const SizedBox(height: 26),
               const Text('ألتلو شات', style: TextStyle(fontSize: 40, fontWeight: FontWeight.bold, color: Color(0xFFFFD36B))),

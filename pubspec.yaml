@@ -70,6 +70,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/logo.jpg
+    - assets/icon.png
     - assets/vip/
     - assets/fx/
 
