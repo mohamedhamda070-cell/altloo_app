@@ -15,6 +15,7 @@ import 'dm.dart';
 import 'social.dart';
 import 'store.dart';
 import 'music.dart';
+import 'minimize.dart';
 import 'marquee.dart' show hidePrizes;
 import 'gifts.dart';
 import 'badges.dart';
@@ -72,6 +73,7 @@ class _RoomScreenState extends State<RoomScreen> {
   int _listeners = 0;
   int _coins = 0;
   bool _host = false;
+  bool _canMusic = false;
   bool _admin = false;
   String _myId = '';
   final _chat = TextEditingController();
@@ -116,7 +118,7 @@ class _RoomScreenState extends State<RoomScreen> {
       if (inv == 'sheet') WidgetsBinding.instance.addPostFrameCallback((_) => _inviteSheet(2));
       if (inv == 'prompt') WidgetsBinding.instance.addPostFrameCallback((_) => _inviteReceived({'name': 'سهرة الشلة', 'payload': {'idx': 2}}));
       if (inv == 'tools') WidgetsBinding.instance.addPostFrameCallback((_) => _toolsSheet());
-      if (inv == 'music') WidgetsBinding.instance.addPostFrameCallback((_) => hostMusicSheet(context, widget.roomId, false));
+      if (inv == 'music') WidgetsBinding.instance.addPostFrameCallback((_) => hostMusicSheet(context, widget.roomId, Uri.base.queryParameters['music'] == '1', music: _music));
       if (const bool.fromEnvironment('DEMO_PIN')) WidgetsBinding.instance.addPostFrameCallback((_) => _askPin('الغرفة دي مقفولة. اكتب الباسورد'));
     } else {
       _connect();
@@ -186,6 +188,11 @@ class _RoomScreenState extends State<RoomScreen> {
         _myId = '${p['public_id']}';
         final r = await c.from('rooms').select('owner_id,locked,theme').eq('id', widget.roomId).single();
         _host = _admin || r['owner_id'] == c.auth.currentUser!.id;
+        try {
+          _canMusic = _host || (await c.rpc('i_can_manage_music', params: {'p_room': widget.roomId})) == true;
+        } catch (_) {
+          _canMusic = _host;
+        }
         _roomLocked = r['locked'] == true;
         _theme = ((r['theme'] ?? 0) as num).toInt().clamp(0, 5);
         _roomOwner = r['owner_id'] == c.auth.currentUser!.id;
@@ -1138,6 +1145,7 @@ class _RoomScreenState extends State<RoomScreen> {
 
   @override
   void dispose() {
+    clearMinimized(widget.roomId);
     _poll?.cancel();
     _rkTimer?.cancel();
     _stripTimer?.cancel();
@@ -1240,15 +1248,29 @@ class _RoomScreenState extends State<RoomScreen> {
                         child: _chip(_music.localMuted ? Icons.music_off : Icons.music_note, _music.localMuted ? 'مكتوم' : _music.title),
                       ),
                     ),
-                  if (_host || _micOn)
+                  if (_host || _micOn || _canMusic)
                     IconButton(
                       visualDensity: VisualDensity.compact,
-                      onPressed: () => hostMusicSheet(context, widget.roomId, _music.playing, host: _host),
+                      onPressed: () => hostMusicSheet(context, widget.roomId, _music.playing || (demo && Uri.base.queryParameters['music'] == '1'), host: _canMusic || demo, music: _music),
                       icon: const Icon(Icons.library_music, color: gold, size: 22),
                     ),
                   const Spacer(),
                   Flexible(child: Text(widget.name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: gold))),
-                  IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_forward, color: gold)),
+                  if (_music.playing || (demo && Uri.base.queryParameters['music'] == '1')) ...[
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: 'تصغير الغرفة',
+                      onPressed: () => minimizeRoom(context, widget.roomId, widget.name, () => _music.title),
+                      icon: const Icon(Icons.keyboard_arrow_down, color: gold, size: 28),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: 'خروج',
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.exit_to_app, color: Colors.redAccent, size: 24),
+                    ),
+                  ] else
+                    IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_forward, color: gold)),
                 ]),
               ),
               if (_status.isNotEmpty)

@@ -27,6 +27,7 @@ import 'banners.dart';
 import 'members.dart';
 import 'marquee.dart';
 import 'room.dart';
+import 'minimize.dart';
 import 'update.dart';
 import 'promo.dart';
 import 'wallet.dart';
@@ -77,6 +78,8 @@ class AltlooApp extends StatelessWidget {
       onSecondaryContainer: Colors.black,
     );
     return MaterialApp(
+      navigatorKey: navKey,
+      navigatorObservers: [MinObserver()],
       title: 'altloo Eg',
       debugShowCheckedModeBanner: false,
       locale: const Locale('ar', 'EG'),
@@ -561,8 +564,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final icons = [Icons.star, Icons.nights_stay, Icons.music_note, Icons.wb_twilight];
     return InkWell(
       onLongPress: isAdmin ? () => _setCover(r) : null,
-      onTap: () => Navigator.push(context,
-          MaterialPageRoute(builder: (_) => RoomScreen(roomId: r.id, name: r.name, seats: r.seats))),
+      onTap: () => openRoom(context, r.id, r.name, r.seats),
       child: Container(
         padding: EdgeInsets.all(top ? 3.5 : 2),
         decoration: BoxDecoration(

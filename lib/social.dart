@@ -6,7 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'dm.dart';
-import 'room.dart' show RoomScreen;
+import 'minimize.dart' show openRoom;
 import 'gifts.dart' show giftEmoji;
 import 'badges.dart';
 import 'userbadges.dart';
@@ -385,7 +385,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                             try {
                               final r = await _c.from('rooms').select('id,name,seats').eq('id', pl['room']).eq('active', true).maybeSingle();
                               if (r != null && context.mounted) {
-                                Navigator.push(context, MaterialPageRoute(builder: (_) => RoomScreen(roomId: r['id'], name: r['name'], seats: (r['seats'] as num).toInt())));
+                                openRoom(context, r['id'], r['name'], (r['seats'] as num).toInt());
                               }
                             } catch (_) {}
                           }();

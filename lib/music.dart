@@ -12,19 +12,49 @@ class RoomMusic {
   bool playing = false;
   bool localMuted = false;
   String title = '';
+  String url = '';
+  bool paused = false;
+  AudioPlayer get player => _ap;
+  final ValueNotifier<int> tick = ValueNotifier(0);
 
   Future<void> handle(Map e, {required bool live, required VoidCallback onChange}) async {
+    void ch() {
+      tick.value++;
+      onChange();
+    }
+
     final p = Map.from(e['payload'] ?? {});
     final on = p['on'] == true;
     if (!on) {
       playing = false;
+      paused = false;
+      url = '';
       title = '';
       try {
         await _ap.stop();
       } catch (_) {}
-      onChange();
+      ch();
       return;
     }
+    final wantPaused = p['paused'] == true;
+    if (wantPaused) {
+      if (!live) return;
+      paused = true;
+      try {
+        await _ap.pause();
+      } catch (_) {}
+      ch();
+      return;
+    }
+    if (live && paused && url == '${p['url']}') {
+      paused = false;
+      try {
+        await _ap.resume();
+      } catch (_) {}
+      ch();
+      return;
+    }
+    paused = false;
     Duration offset = Duration.zero;
     if (!live) {
       final at = DateTime.tryParse('${e['at']}');
@@ -34,17 +64,18 @@ class RoomMusic {
       offset = d;
     }
     try {
+      url = '${p['url']}';
       title = '${p['title'] ?? 'موسيقى'}';
       if (title.length > 14) title = '${title.substring(0, 14)}…';
       playing = true;
-      onChange();
+      ch();
       await _ap.setReleaseMode(ReleaseMode.loop);
       await _ap.setVolume(localMuted ? 0 : 0.8);
       await _ap.play(UrlSource('${p['url']}'));
       if (offset.inSeconds > 2) await _ap.seek(offset);
     } catch (_) {
       playing = false;
-      onChange();
+      ch();
     }
   }
 
@@ -58,13 +89,13 @@ class RoomMusic {
   }
 }
 
-void hostMusicSheet(BuildContext context, String roomId, bool playing, {bool host = true}) {
+void hostMusicSheet(BuildContext context, String roomId, bool playing, {bool host = true, RoomMusic? music}) {
   showModalBottomSheet(
     context: context,
     backgroundColor: Colors.transparent,
     useRootNavigator: true,
     isScrollControlled: true,
-    builder: (ctx) => _MusicList(roomId: roomId, playing: playing, host: host, outer: context),
+    builder: (ctx) => _MusicList(roomId: roomId, playing: playing, host: host, outer: context, music: music),
   );
 }
 
@@ -72,7 +103,8 @@ class _MusicList extends StatefulWidget {
   final String roomId;
   final bool playing, host;
   final BuildContext outer;
-  const _MusicList({required this.roomId, required this.playing, required this.host, required this.outer});
+  final RoomMusic? music;
+  const _MusicList({required this.roomId, required this.playing, required this.host, required this.outer, this.music});
   @override
   State<_MusicList> createState() => _MusicListState();
 }
@@ -113,14 +145,40 @@ class _MusicListState extends State<_MusicList> {
     if (mounted) ScaffoldMessenger.of(widget.outer).showSnackBar(SnackBar(content: Text(t)));
   }
 
-  Future<void> _play(Map s) async {
-    Navigator.pop(context);
-    if (demo) return;
-    try {
-      await Supabase.instance.client.rpc('room_music', params: {'p_room': widget.roomId, 'p_url': s['url'], 'p_title': s['title'], 'p_on': true});
-    } catch (_) {
-      _msg('مقدرناش نشغّل الأغنية');
+  Future<void> _send(String url, String title, bool on, {bool paused = false}) async {
+    if (demo) {
+      if (mounted) setState(() {});
+      return;
     }
+    try {
+      await Supabase.instance.client.rpc('room_music', params: {'p_room': widget.roomId, 'p_url': url, 'p_title': title, 'p_on': on, 'p_paused': paused});
+    } catch (_) {
+      _msg('مقدرناش ننفذ الأمر');
+    }
+  }
+
+  int get _cur => songs.indexWhere((x) => '${x['url']}' == (widget.music?.url ?? '#'));
+
+  Future<void> _step(int d) async {
+    if (songs.isEmpty) return;
+    final c = _cur;
+    final i = c < 0 ? 0 : (c + d + songs.length) % songs.length;
+    await _send('${songs[i]['url']}', '${songs[i]['title']}', true);
+  }
+
+  Future<void> _togglePause() async {
+    final m = widget.music;
+    if (m == null || !m.playing) return;
+    if (m.paused) {
+      await _send(m.url, m.title, true);
+    } else {
+      await _send(m.url, m.title, true, paused: true);
+    }
+  }
+
+  Future<void> _play(Map s) async {
+    if (demo) return;
+    await _send('${s['url']}', '${s['title']}', true);
   }
 
   Future<void> _add() async {
@@ -129,11 +187,65 @@ class _MusicListState extends State<_MusicList> {
   }
 
   Future<void> _stop() async {
-    Navigator.pop(context);
-    if (demo) return;
-    try {
-      await Supabase.instance.client.rpc('room_music', params: {'p_room': widget.roomId, 'p_url': '', 'p_title': '', 'p_on': false});
-    } catch (_) {}
+    await _send('', '', false);
+  }
+
+  Widget _ctl(IconData i, VoidCallback f, {bool big = false}) => InkWell(
+        onTap: f,
+        customBorder: const CircleBorder(),
+        child: Container(
+          width: big ? 62 : 44,
+          height: big ? 62 : 44,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: big ? gold : const Color(0xFF3A2C1C), border: Border.all(color: gold, width: 1.5)),
+          child: Icon(i, color: big ? Colors.black : gold, size: big ? 34 : 24),
+        ),
+      );
+
+  String _fmt(Duration d) => '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+
+  Widget _player() {
+    final m = widget.music;
+    final playing = m?.playing == true || (demo && widget.playing);
+    if (!playing) return const SizedBox.shrink();
+    final paused = m?.paused == true;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(color: const Color(0xFF2A241E), borderRadius: BorderRadius.circular(18), border: Border.all(color: gold.withOpacity(.5))),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(paused ? 'متوقفة مؤقتًا: ${m?.title ?? ''}' : 'شغّالة دلوقتي: ${m?.title ?? 'أغنية الصباح'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        if (m != null)
+          StreamBuilder<Duration>(
+            stream: m.player.onPositionChanged,
+            builder: (_, sp) => StreamBuilder<Duration>(
+              stream: m.player.onDurationChanged,
+              builder: (_, sd) {
+                final pos = sp.data ?? Duration.zero, dur = sd.data ?? Duration.zero;
+                final v = dur.inMilliseconds > 0 ? (pos.inMilliseconds / dur.inMilliseconds).clamp(0.0, 1.0) : 0.0;
+                return Row(children: [
+                  Text(_fmt(pos), style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                  Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: LinearProgressIndicator(value: v, minHeight: 4, color: gold, backgroundColor: Colors.white12))),
+                  Text(_fmt(dur), style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                ]);
+              },
+            ),
+          ),
+        const SizedBox(height: 8),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+          _ctl(Icons.stop, _stop),
+          _ctl(Icons.skip_next, () => _step(1)),
+          _ctl(paused ? Icons.play_arrow : Icons.pause, _togglePause, big: true),
+          _ctl(Icons.skip_previous, () => _step(-1)),
+        ]),
+        const SizedBox(height: 4),
+        const Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+          Text('إيقاف', style: TextStyle(color: Colors.white54, fontSize: 11)),
+          Text('التالي', style: TextStyle(color: Colors.white54, fontSize: 11)),
+          Text('إيقاف مؤقت / تشغيل', style: TextStyle(color: Colors.white54, fontSize: 11)),
+          Text('السابق', style: TextStyle(color: Colors.white54, fontSize: 11)),
+        ]),
+      ]),
+    );
   }
 
   Widget _emptyState() => Padding(
@@ -196,13 +308,7 @@ class _MusicListState extends State<_MusicList> {
                   IconButton(icon: const Icon(Icons.search, color: gold), onPressed: () {}),
                 ]),
               ),
-              if (widget.playing)
-                ListTile(
-                  dense: true,
-                  leading: const Icon(Icons.stop_circle, color: Colors.redAccent),
-                  title: const Text('وقف الموسيقى', style: TextStyle(color: Colors.white)),
-                  onTap: _stop,
-                ),
+              widget.music == null ? _player() : ValueListenableBuilder<int>(valueListenable: widget.music!.tick, builder: (_, __, ___) => _player()),
               if (loading)
                 const Padding(padding: EdgeInsets.all(28), child: CircularProgressIndicator())
               else if (songs.isEmpty)
@@ -219,7 +325,7 @@ class _MusicListState extends State<_MusicList> {
                           border: Border.all(color: gold.withOpacity(.25)),
                         ),
                         child: ListTile(
-                          leading: const Icon(Icons.play_circle_fill, color: gold),
+                          leading: Icon('${s['url']}' == (widget.music?.url ?? '#') ? Icons.equalizer : Icons.play_circle_fill, color: gold),
                           title: Text('${s['title']}', style: const TextStyle(color: Colors.white)),
                           onTap: () => _play(s),
                           trailing: widget.host
