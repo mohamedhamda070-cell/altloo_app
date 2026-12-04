@@ -74,6 +74,7 @@ class _RoomScreenState extends State<RoomScreen> {
   int _coins = 0;
   bool _host = false;
   bool _canMusic = false;
+  Timer? _presence;
   bool _admin = false;
   String _myId = '';
   final _chat = TextEditingController();
@@ -276,8 +277,16 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 
   // ---- live events: realtime + a 3s poll as safety net
+  void _ping() {
+    if (demo) return;
+    Supabase.instance.client.rpc('room_ping', params: {'p_room': widget.roomId}).then((_) {}, onError: (_) {});
+  }
+
   Future<void> _startEvents() async {
     final c = Supabase.instance.client;
+    _ping();
+    _presence?.cancel();
+    _presence = Timer.periodic(const Duration(seconds: 30), (_) => _ping());
     try {
       final old = await c.from('room_events').select().eq('room_id', widget.roomId).order('id', ascending: false).limit(40);
       for (final e in old.reversed) {
@@ -1146,6 +1155,8 @@ class _RoomScreenState extends State<RoomScreen> {
   @override
   void dispose() {
     clearMinimized(widget.roomId);
+    _presence?.cancel();
+    if (!demo) Supabase.instance.client.rpc('room_leave', params: {'p_room': widget.roomId}).then((_) {}, onError: (_) {});
     _poll?.cancel();
     _rkTimer?.cancel();
     _stripTimer?.cancel();
