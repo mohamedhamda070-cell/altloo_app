@@ -73,7 +73,11 @@ class _GiftSheetState extends State<GiftSheet> {
   @override
   void initState() {
     super.initState();
-    if (_pool.isNotEmpty) targets.add(_pool.first.publicId);
+    if (_pool.isNotEmpty) {
+      targets.add(_pool.first.publicId);
+    } else if (_all.isNotEmpty) {
+      targets.add(_all.first.publicId);
+    }
     _load();
     if (demo) {
       final q = Uri.base.queryParameters;
@@ -92,6 +96,8 @@ class _GiftSheetState extends State<GiftSheet> {
     idle?.cancel();
     super.dispose();
   }
+
+  List<GiftTarget> get _all => widget.targets.toList();
 
   List<GiftTarget> get _pool => widget.targets.where((t) => !t.isMe).toList();
 
@@ -249,7 +255,7 @@ class _GiftSheetState extends State<GiftSheet> {
   Future<void> _send() async {
     final g = sel;
     if (g == null || targets.isEmpty || busy) return;
-    final list = _pool.where((t) => targets.contains(t.publicId)).toList();
+    final list = _all.where((t) => targets.contains(t.publicId)).toList();
     if (list.isEmpty) return;
     final total = g.price * qty * list.length;
     if (total > coins) {
@@ -433,7 +439,7 @@ class _GiftSheetState extends State<GiftSheet> {
                       },
                     ),
                   ),
-                for (final t in _pool)
+                for (final t in _all)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: ChoiceChip(
@@ -454,7 +460,7 @@ class _GiftSheetState extends State<GiftSheet> {
                       },
                     ),
                   ),
-                if (_pool.isEmpty)
+                if (_all.isEmpty)
                   const Center(child: Text('مفيش حد في الغرفة', style: TextStyle(color: Colors.white54))),
               ]),
             ),
