@@ -26,7 +26,7 @@ Future<void> _invite(BuildContext context) async {
   if (!demo) {
     try {
       final c = Supabase.instance.client;
-      final p = await c.from('profiles').select('invite_code').eq('id', c.auth.currentUser!.id).single();
+      final p = await Map.from(await c.rpc('my_profile') as Map);
       code = '${p['invite_code'] ?? ''}';
     } catch (_) {}
   }

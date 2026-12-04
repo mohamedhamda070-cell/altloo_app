@@ -316,7 +316,7 @@ class _VipScreenState extends State<VipScreen> {
       return;
     }
     try {
-      final p = await _c.from('profiles').select('vip_points,vip_level,vip_until').eq('id', _c.auth.currentUser!.id).single();
+      final p = await Map.from(await _c.rpc('my_profile') as Map);
       final w = await _c.from('wallets').select().eq('user_id', _c.auth.currentUser!.id).single();
       setState(() {
         points = (p['vip_points'] as num).toInt();
@@ -547,7 +547,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       return;
     }
     try {
-      final p = await _c.from('profiles').select('display_name,gender,birth_date,invite_code,invited_by,avatar_url,no_trace,vip_level,role').eq('id', _c.auth.currentUser!.id).single();
+      final p = await Map.from(await _c.rpc('my_profile') as Map);
       setState(() {
         name.text = p['display_name'] ?? '';
         gender = p['gender'];

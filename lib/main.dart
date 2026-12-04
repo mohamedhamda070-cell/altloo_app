@@ -372,7 +372,7 @@ class _ProfileGateState extends State<_ProfileGate> {
   Future<void> _check() async {
     try {
       final c = Supabase.instance.client;
-      final p = await c.from('profiles').select('gender,birth_date').eq('id', c.auth.currentUser!.id).single();
+      final p = await Map.from(await c.rpc('my_profile') as Map);
       complete = p['gender'] != null && p['birth_date'] != null;
     } catch (_) {}
     if (mounted) setState(() => loading = false);
@@ -441,7 +441,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     final c = Supabase.instance.client;
     final uid = c.auth.currentUser!.id;
-    final p = await c.from('profiles').select().eq('id', uid).single();
+    final p = await c.from('profiles').select('public_id,display_name,avatar_url,role').eq('id', uid).single();
     final w = await c.from('wallets').select().eq('user_id', uid).single();
     List r;
     try {

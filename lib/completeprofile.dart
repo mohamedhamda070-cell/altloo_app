@@ -32,7 +32,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   Future<void> _load() async {
     try {
       final c = Supabase.instance.client;
-      final p = await c.from('profiles').select('display_name,gender,birth_date,avatar_url').eq('id', c.auth.currentUser!.id).single();
+      final p = await Map.from(await c.rpc('my_profile') as Map);
       if (!mounted) return;
       setState(() {
         _name.text = (p['display_name'] ?? '') as String;
