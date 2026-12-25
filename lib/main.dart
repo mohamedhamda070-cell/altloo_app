@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:flutter/services.dart' show Clipboard, ClipboardData, FontLoader, NetworkAssetBundle;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -33,6 +33,7 @@ import 'promo.dart';
 import 'wallet.dart';
 import 'agents.dart';
 import 'hosts.dart';
+import 'goldtheme.dart';
 
 const supabaseUrl = 'https://xqnkufiguoksdvlrfjqr.supabase.co';
 const supabaseKey = 'sb_publishable_QX_rqKTHoSZNtPXOB8GIjg_IdYG3EZH';
@@ -51,8 +52,18 @@ const demoMembers = bool.fromEnvironment('DEMO_MEMBERS');
 final demoPage = Uri.base.queryParameters['page'] ?? const String.fromEnvironment('DEMO_PAGE');
 const demoAdmin = String.fromEnvironment('DEMO_ADMIN');
 
+Future<void> _loadCairo() async {
+  try {
+    const url = 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/cairo/Cairo%5Bslnt%2Cwght%5D.ttf';
+    final bytes = await NetworkAssetBundle(Uri.parse(url)).load('');
+    final loader = FontLoader('Cairo')..addFont(Future.value(bytes));
+    await loader.load();
+  } catch (_) {}
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await _loadCairo();
   if (!demo) {
     await Supabase.initialize(url: supabaseUrl, anonKey: supabaseKey);
   }
@@ -91,6 +102,7 @@ class AltlooApp extends StatelessWidget {
       ],
       theme: ThemeData(
         useMaterial3: true,
+        fontFamily: 'Cairo',
         colorScheme: scheme,
         scaffoldBackgroundColor: Colors.transparent,
         appBarTheme: const AppBarTheme(
@@ -127,12 +139,7 @@ class AltlooApp extends StatelessWidget {
         ),
       ),
       builder: (context, child) => Stack(fit: StackFit.expand, children: [
-        const DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF3A2410), Color(0xFF1C1109), Color(0xFF100A05)], stops: [0, .45, 1]),
-          ),
-        ),
-        CustomPaint(painter: _PatternPainter()),
+        const SmokeBackground(child: SizedBox.expand()),
         ValueListenableBuilder<bool>(
           valueListenable: marqueeOn,
           builder: (ctx, on, c) {
@@ -560,7 +567,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _roomCard(RoomItem r, int i) {
     final top = i < 3;
-    final fc = top ? _frames[i] : const [Color(0xFF6B4A12), Color(0xFF3A260C)];
+    final fc = top ? const [G.goldHi, G.goldBright, G.goldMid, G.bronze, G.goldBright] : const [G.bronzeLight, G.bronzeDark, G.bronze];
     final icons = [Icons.star, Icons.nights_stay, Icons.music_note, Icons.wb_twilight];
     return InkWell(
       onLongPress: isAdmin ? () => _setCover(r) : null,
@@ -570,6 +577,7 @@ class _HomeScreenState extends State<HomeScreen> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(18),
           gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: fc),
+          boxShadow: top ? G.glow(blur: 12, opacity: .45) : null,
         ),
         foregroundDecoration: BoxDecoration(
           borderRadius: BorderRadius.circular(18),
@@ -611,7 +619,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  int followers = 0, following = 0;
+  int followers = 0, following = 0, visitors = 0;
   Future<void> _stats() async {
     if (demo || publicId == null) return;
     try {
@@ -665,193 +673,165 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       );
 
-  Widget _account() => ListView(padding: const EdgeInsets.all(16), children: [
-        Row(children: [
-          Container(
-            padding: const EdgeInsets.all(3),
-            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: gold, width: 3), boxShadow: [BoxShadow(color: gold.withOpacity(.35), blurRadius: 14)]),
-            child: CircleAvatar(radius: 38, backgroundColor: gold, backgroundImage: avatar != null && avatar!.isNotEmpty ? NetworkImage(avatar!) : null, child: avatar != null && avatar!.isNotEmpty ? null : const Icon(Icons.person, color: Colors.black, size: 40)),
+  Widget _row(IconData ic, String t, VoidCallback f, {Color tint = G.gold}) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: GoldPanel(
+          radius: 16,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          glowOn: false,
+          onTap: f,
+          child: Row(children: [
+            Icon(ic, color: tint, size: 20, shadows: [Shadow(color: tint.withOpacity(.8), blurRadius: 8)]),
+            const SizedBox(width: 10),
+            Text(t, style: const TextStyle(fontFamily: 'Cairo', fontSize: 14.5, fontWeight: FontWeight.w700, color: G.goldHi)),
+            const Spacer(),
+            const Icon(Icons.chevron_left, color: G.gold, size: 20),
+          ]),
+        ),
+      );
+
+  Widget _roundIcon(IconData ic, VoidCallback f) => InkWell(
+        onTap: f,
+        borderRadius: BorderRadius.circular(30),
+        child: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: G.panelGrad,
+            border: Border.all(color: G.gold.withOpacity(.8), width: 1.4),
+            boxShadow: G.glow(blur: 10, opacity: .35),
           ),
-          const SizedBox(width: 14),
-          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text(name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 4),
-            InkWell(
-              onTap: () => Clipboard.setData(ClipboardData(text: '$publicId')),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                const Icon(Icons.copy, size: 14, color: Colors.white54),
+          child: Icon(ic, color: G.goldHi, size: 19),
+        ),
+      );
+
+  Widget _account() => SmokeBackground(
+        child: ListView(padding: const EdgeInsets.fromLTRB(14, 12, 14, 26), children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            _roundIcon(Icons.ios_share, () {
+              Clipboard.setData(ClipboardData(text: '$publicId'));
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم نسخ الـ ID')));
+            }),
+            const Spacer(),
+            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.male, color: Color(0xFF3B82F6), size: 18),
                 const SizedBox(width: 4),
-                Text('ID $publicId', style: const TextStyle(color: Colors.white70)),
+                Text(name.isEmpty ? '—' : name, style: G.title(21)),
               ]),
-            ),
-          ]),
-          const Spacer(),
-          InkWell(
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfileEditScreen())),
-            child: const Icon(Icons.edit, color: gold),
-          ),
-        ]),
-        const SizedBox(height: 18),
-        Row(children: [
-          _pStat('$following', 'بيتابع'),
-          _pStat('$followers', 'المتابعون'),
-        ]),
-        const SizedBox(height: 16),
-        Row(children: [
-          _vipCard('نبيل', Icons.diamond_outlined, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VipScreen()))),
-          const SizedBox(width: 12),
-          _vipCard('VIP', Icons.workspace_premium, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VipScreen()))),
-        ]),
-        const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(22), border: Border.all(color: gold.withOpacity(.45), width: 1.5)),
-          child: Column(children: [
-            Row(children: [
-              const Icon(Icons.account_balance_wallet, color: gold),
-              const SizedBox(width: 6),
-              const Text('محفظتي', style: TextStyle(color: gold, fontSize: 18, fontWeight: FontWeight.bold)),
-              const Spacer(),
-              const Icon(Icons.monetization_on, color: gold, size: 20),
-              const SizedBox(width: 4),
-              Text(_fmt(coins ?? 0), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 2),
+              Text('ID: $publicId', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFFD8D8D8))),
+              const SizedBox(height: 7),
+              const Row(mainAxisSize: MainAxisSize.min, children: [
+                GoldPill(text: 'نبيل', icon: Icons.verified, tint: Color(0xFF0E9F5A)),
+                SizedBox(width: 5),
+                GoldPill(text: '18', icon: Icons.star, tint: Color(0xFF1B3AC9)),
+                SizedBox(width: 5),
+                GoldPill(text: '23', icon: Icons.star, tint: Color(0xFF1B3AC9)),
+              ]),
             ]),
-            const SizedBox(height: 18),
-            GridView.count(
-              crossAxisCount: 4,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 16,
-              childAspectRatio: .85,
-              children: [
-                _pTile(Icons.backpack_outlined, 'الحقيبة', () => _soonPage('الحقيبة')),
-                _pTile(Icons.person_add_alt_1, 'دعوة صديق', () => _soonPage('دعوة صديق')),
-                _pTile(Icons.business_center_outlined, 'الوكالة', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HostAgencyScreen()))),
-                _pTile(Icons.storefront_outlined, 'المتجر', () => setState(() => tab = 1)),
-                _pTile(Icons.star_border, 'المستوى', () => _soonPage('المستوى')),
-                _pTile(Icons.add_card, 'شحن الرصيد', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RechargeScreen()))),
-                _pTile(Icons.person_outline, 'ملفي', () => openProfile(context, publicId ?? 0)),
-                _pTile(Icons.settings_outlined, 'الإعدادات', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()))),
-              ],
+            const SizedBox(width: 10),
+            Stack(clipBehavior: Clip.none, children: [
+              GoldAvatar(url: avatar, size: 78, crown: true),
+              Positioned(
+                left: -4,
+                bottom: -2,
+                child: _roundIcon(Icons.edit, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfileEditScreen()))),
+              ),
+            ]),
+          ]),
+          const SizedBox(height: 18),
+          StatTriple(aValue: '$visitors', aLabel: 'الزوار', bValue: '$following', bLabel: 'المتابعة', cValue: '$followers', cLabel: 'المتابعون'),
+          const SizedBox(height: 16),
+          GoldPanel(
+            radius: 20,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RechargeScreen())),
+            child: Row(children: [
+              const Icon(Icons.chevron_left, color: G.gold, size: 20),
+              const Spacer(),
+              Text(_fmt(coins ?? 0), style: const TextStyle(fontFamily: 'Cairo', fontSize: 22, fontWeight: FontWeight.w800, color: Colors.white)),
+              const SizedBox(width: 10),
+              Container(
+                width: 40,
+                height: 40,
+                decoration: const BoxDecoration(shape: BoxShape.circle, gradient: G.vipGrad),
+                child: const Icon(Icons.star, color: Color(0xFF6B4300), size: 22),
+              ),
+              const SizedBox(width: 12),
+              Text('المحفظة', style: G.title(18)),
+            ]),
+          ),
+          const SizedBox(height: 14),
+          Row(children: [
+            Expanded(
+              child: FeatureCard(
+                title: 'VIP',
+                icon: Icons.diamond,
+                goldCard: true,
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VipScreen())),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: FeatureCard(
+                title: 'الوكالة',
+                icon: Icons.star,
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HostAgencyScreen())),
+              ),
             ),
           ]),
-        ),
-        const SizedBox(height: 12),
-        ListTile(
-          tileColor: card,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: gold.withOpacity(.45))),
-          leading: const Icon(Icons.diamond_outlined, color: gold),
-          title: const Text('إعدادات VIP والنبلاء', style: TextStyle(color: gold)),
-          trailing: const Icon(Icons.chevron_left),
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VipScreen())),
-        ),
-        const SizedBox(height: 8),
-        ListTile(
-            tileColor: card,
-            leading: const Icon(Icons.edit, color: gold),
-            title: const Text('تعديل الملف الشخصي'),
-            trailing: const Icon(Icons.chevron_left),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfileEditScreen())),
+          const SizedBox(height: 14),
+          GoldPanel(
+            radius: 20,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+            child: Column(children: [
+              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                GoldTile(icon: Icons.work, label: 'الحقيبة', onTap: () => _soonPage('الحقيبة')),
+                GoldTile(icon: Icons.military_tech, label: 'الأوسمة', onTap: () => _soonPage('الأوسمة')),
+                GoldTile(icon: Icons.shield, label: 'المستوى', onTap: () => _soonPage('المستوى')),
+                GoldTile(icon: Icons.storefront, label: 'المتجر', onTap: () => setState(() => tab = 1)),
+              ]),
+              const SizedBox(height: 14),
+              Row(mainAxisAlignment: MainAxisAlignment.start, children: [
+                GoldTile(icon: Icons.workspace_premium, label: 'النبيل', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VipScreen()))),
+              ]),
+            ]),
           ),
-          const SizedBox(height: 8),
-        ListTile(
-          tileColor: card,
-          leading: const Icon(Icons.event_available, color: gold),
-          title: const Text('التسجيل اليومي'),
-          trailing: const Icon(Icons.chevron_left),
-          onTap: () => showDaily(context),
-        ),
-        const SizedBox(height: 8),
-        if (isAdmin)
-          ListTile(
-            tileColor: card,
-            leading: const Icon(Icons.group_add, color: gold),
-            title: const Text('الأعضاء المسموحين'),
-            trailing: const Icon(Icons.chevron_left),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MembersScreen())),
+          const SizedBox(height: 14),
+          GoldPanel(
+            radius: 20,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            onTap: () => _soonPage('CP'),
+            child: Row(children: [
+              const Icon(Icons.favorite, color: G.red, size: 34, shadows: [Shadow(color: G.red, blurRadius: 14)]),
+              const Spacer(),
+              Text('CP', style: G.title(18)),
+            ]),
           ),
-        if (isAdmin) ...[
-          const SizedBox(height: 8),
-          ListTile(
-            tileColor: card,
-            leading: const Icon(Icons.people, color: gold),
-            title: const Text('إدارة المستخدمين'),
-            trailing: const Icon(Icons.chevron_left),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const UsersAdminScreen())),
-          ),
-          const SizedBox(height: 8),
-          ListTile(
-            tileColor: card,
-            leading: const Icon(Icons.meeting_room, color: gold),
-            title: const Text('إدارة الغرف'),
-            trailing: const Icon(Icons.chevron_left),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RoomsAdminScreen())),
-          ),
-          const SizedBox(height: 8),
-          ListTile(
-            tileColor: card,
-            leading: const Icon(Icons.receipt_long, color: gold),
-            title: const Text('طلبات الشحن والاشتراك'),
-            trailing: const Icon(Icons.chevron_left),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PaymentsAdminScreen())),
-          ),
-          const SizedBox(height: 8),
-          ListTile(
-            tileColor: card,
-            leading: const Icon(Icons.movie_filter, color: gold),
-            title: const Text('هدايا مخصصة (صور وفيديو)'),
-            trailing: const Icon(Icons.chevron_left),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomGiftsScreen())),
-          ),
-          const SizedBox(height: 8),
-          ListTile(
-            tileColor: card,
-            leading: const Icon(Icons.monetization_on, color: gold),
-            title: const Text('الكوينز اليومية للمستخدمين'),
-            trailing: const Icon(Icons.chevron_left),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DailyCoinsScreen())),
-          ),
-          const SizedBox(height: 8),
-          ListTile(
-            tileColor: card,
-            leading: const Icon(Icons.campaign, color: gold),
-            title: const Text('إرسال إشعار / إعلان للكل'),
-            trailing: const Icon(Icons.chevron_left),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AnnounceAdminScreen())),
-          ),
-          const SizedBox(height: 8),
-          ListTile(
-            tileColor: card,
-            leading: const Icon(Icons.tag, color: gold),
-            title: const Text('الأرقام المميزة (إضافة وطلبات)'),
-            trailing: const Icon(Icons.chevron_left),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PrettyAdminScreen())),
-          ),
-          const SizedBox(height: 8),
-          ListTile(
-            tileColor: card,
-            leading: const Icon(Icons.info_outline, color: gold),
-            title: const Text('عن التطبيق'),
-            trailing: const Icon(Icons.chevron_left),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutScreen())),
-          ),
-          const SizedBox(height: 8),
-          ListTile(
-            tileColor: card,
-            leading: const Icon(Icons.image, color: gold),
-            title: const Text('البانرات'),
-            trailing: const Icon(Icons.chevron_left),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BannersScreen())),
-          ),
-        ],
-        const SizedBox(height: 8),
-        ListTile(
-          tileColor: card,
-          leading: const Icon(Icons.logout, color: gold),
-          title: const Text('تسجيل خروج'),
-          onTap: demo ? null : () => Supabase.instance.client.auth.signOut(),
-        ),
-      ]);
+          const SizedBox(height: 18),
+          _row(Icons.person_add_alt_1, 'دعوة صديق', () => _soonPage('دعوة صديق')),
+          _row(Icons.add_card, 'شحن الرصيد', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RechargeScreen()))),
+          _row(Icons.person_outline, 'ملفي', () => openProfile(context, publicId ?? 0)),
+          _row(Icons.settings_outlined, 'الإعدادات', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()))),
+          _row(Icons.event_available, 'التسجيل اليومي', () => showDaily(context)),
+          _row(Icons.diamond_outlined, 'إعدادات VIP والنبلاء', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VipScreen()))),
+          if (isAdmin) ...[
+            _row(Icons.group_add, 'الأعضاء المسموحين', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MembersScreen()))),
+            _row(Icons.people, 'إدارة المستخدمين', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const UsersAdminScreen()))),
+            _row(Icons.meeting_room, 'إدارة الغرف', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RoomsAdminScreen()))),
+            _row(Icons.receipt_long, 'طلبات الشحن والاشتراك', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PaymentsAdminScreen()))),
+            _row(Icons.movie_filter, 'هدايا مخصصة (صور وفيديو)', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomGiftsScreen()))),
+            _row(Icons.monetization_on, 'الكوينز اليومية للمستخدمين', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DailyCoinsScreen()))),
+            _row(Icons.campaign, 'إرسال إشعار / إعلان للكل', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AnnounceAdminScreen()))),
+            _row(Icons.tag, 'الأرقام المميزة (إضافة وطلبات)', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PrettyAdminScreen()))),
+            _row(Icons.image, 'البانرات', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BannersScreen()))),
+            _row(Icons.info_outline, 'عن التطبيق', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutScreen()))),
+          ],
+          _row(Icons.logout, 'تسجيل خروج', () { if (!demo) Supabase.instance.client.auth.signOut(); }, tint: const Color(0xFFFF8A8A)),
+        ]),
+      );
 
   Widget _soon(String t) => Center(
       child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -897,7 +877,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('altloo Eg', style: TextStyle(fontWeight: FontWeight.bold)),
+        backgroundColor: const Color(0xFF0A0A0A),
+        title: const Text('altloo Eg', style: TextStyle(fontWeight: FontWeight.w800, color: G.goldHi, shadows: [Shadow(color: G.gold, blurRadius: 10)])),
         centerTitle: true,
         actions: [
           if (tab == 4) IconButton(icon: const Icon(Icons.settings, color: gold), tooltip: 'الإعدادات', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()))),
@@ -915,7 +896,7 @@ class _HomeScreenState extends State<HomeScreen> {
             )
           : null,
       bottomNavigationBar: NavigationBar(
-        backgroundColor: const Color(0xEE24170B),
+        backgroundColor: const Color(0xFF0A0A0A),
         indicatorColor: gold,
         selectedIndex: tab,
         onDestinationSelected: (i) => setState(() => tab = i),
