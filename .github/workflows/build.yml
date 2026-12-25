@@ -1,8 +1,14 @@
 name: build-apk
 on:
   push:
-    branches: [main]
+    branches: [main, staging]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Where to publish the APK'
+        type: choice
+        options: [staging, latest]
+        default: staging
 permissions:
   contents: write
 jobs:
@@ -31,10 +37,17 @@ jobs:
         with:
           name: altloo-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+      # `latest` is the link users install from: it only changes when a build is
+      # promoted on purpose (workflow_dispatch with publish=latest, after approval).
+      # Every normal push publishes to `staging` so it can be tested first.
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          TAG="${{ github.event.inputs.publish }}"
+          if [ -z "$TAG" ]; then TAG=staging; fi
+          if [ "$TAG" = "latest" ] && [ "${{ github.ref }}" != "refs/heads/main" ]; then TAG=staging; fi
+          echo "publishing to release tag: $TAG"
           cp build/app/outputs/flutter-apk/app-release.apk altloo-eg.apk
-          gh release delete latest -y --cleanup-tag || true
-          gh release create latest altloo-eg.apk --title "altloo Eg latest" --notes "Latest build ${{ github.sha }} #${{ github.run_number }}"
+          gh release delete "$TAG" -y --cleanup-tag || true
+          gh release create "$TAG" altloo-eg.apk --title "altloo Eg $TAG" --notes "build ${{ github.sha }} #${{ github.run_number }}"
