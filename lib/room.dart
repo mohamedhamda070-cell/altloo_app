@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'goldtheme.dart';
 import 'customgift.dart';
 import 'imagegift.dart';
 import 'package:livekit_client/livekit_client.dart' as lk;
@@ -1235,11 +1236,7 @@ class _RoomScreenState extends State<RoomScreen> {
     final slots = widget.seats;
     return Scaffold(
       resizeToAvoidBottomInset: true,
-      body: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-              colors: _themes[_theme], stops: const [0, .45, .75, 1]),
-        ),
+      body: SmokeBackground(
         child: Stack(children: [
           Positioned(top: -80, left: -60, child: Container(width: 260, height: 260, decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [gold.withOpacity(.22), Colors.transparent])))),
           Positioned(bottom: 120, right: -80, child: Container(width: 300, height: 300, decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [const Color(0xFFFF8A3D).withOpacity(.25), Colors.transparent])))),
@@ -1284,6 +1281,10 @@ class _RoomScreenState extends State<RoomScreen> {
                     IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_forward, color: gold)),
                 ]),
               ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+                child: _roomBanner(),
+              ),
               if (_status.isNotEmpty)
                 Container(
                   width: double.infinity,
@@ -1294,23 +1295,42 @@ class _RoomScreenState extends State<RoomScreen> {
                 ),
               Expanded(
                 flex: 5,
-                child: Column(children: [
+                child: GoldPanel(
+                  radius: 20,
+                  padding: const EdgeInsets.fromLTRB(6, 10, 6, 4),
+                  margin: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Column(children: [
+                  _hostCard(),
                   Expanded(
                     child: GridView.count(
                       crossAxisCount: 5,
                       padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
                       mainAxisSpacing: 4,
                       crossAxisSpacing: 2,
-                      childAspectRatio: 0.72,
-                      children: [for (var i = 0; i < slots; i++) _dbLoaded || demo ? _slotW(i) : (i < _seats.length ? _seat(_seats[i]) : _empty(i + 1))],
+                      childAspectRatio: 0.62,
+                      children: [for (var i = 1; i < slots; i++) _dbLoaded || demo ? _slotW(i) : (i < _seats.length ? _seat(_seats[i]) : _empty(i + 1))],
                     ),
                   ),
                   _stripRow(),
-                ]),
+                  ]),
+                ),
               ),
               Expanded(
                 flex: 3,
-                child: ListView(
+                child: GoldPanel(
+                  radius: 20,
+                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
+                  margin: const EdgeInsets.fromLTRB(10, 6, 10, 0),
+                  child: Column(children: [
+                    Row(children: [
+                      Container(width: 7, height: 7, decoration: const BoxDecoration(shape: BoxShape.circle, color: G.green, boxShadow: [BoxShadow(color: G.green, blurRadius: 6)])),
+                      const SizedBox(width: 5),
+                      Text('مباشر', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w700, color: G.green.withOpacity(.95))),
+                      const Spacer(),
+                      Text('دردشة الغرفة', style: G.title(14)),
+                    ]),
+                    const SizedBox(height: 4),
+                    Expanded(child: ListView(
                   reverse: true,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   children: [
@@ -1322,6 +1342,8 @@ class _RoomScreenState extends State<RoomScreen> {
                       child: const Text('📌 نتمنى لكم وقت ممتع في altloo\nممنوع الكلام في السياسة أو أي كلام خارج.', style: TextStyle(fontSize: 12, color: Color(0xFFFFE08A), height: 1.5)),
                     ),
                   ],
+                    )),
+                  ]),
                 ),
               ),
               Padding(
@@ -1376,6 +1398,107 @@ class _RoomScreenState extends State<RoomScreen> {
       ),
     );
   }
+
+
+
+  Widget _hostCard() {
+    final x = _slotInfo.isNotEmpty ? _slotInfo[0] : null;
+    final pr = x != null ? (_prof[x.id] ?? {}) : <String, dynamic>{};
+    final url = pr['avatar_url'] as String?;
+    return GestureDetector(
+      onTap: () => x != null ? _seatMenu(x) : _slotTap(0),
+      child: SizedBox(
+        height: 98,
+        child: Stack(alignment: Alignment.topCenter, children: [
+          // gold arch
+          Positioned(
+            top: 4,
+            left: 34,
+            right: 34,
+            bottom: -60,
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(200)),
+                border: Border(top: BorderSide(color: G.gold.withOpacity(.65), width: 1.6), left: BorderSide(color: G.gold.withOpacity(.35), width: 1.2), right: BorderSide(color: G.gold.withOpacity(.35), width: 1.2)),
+              ),
+            ),
+          ),
+          Column(mainAxisSize: MainAxisSize.min, children: [
+            const SizedBox(height: 2),
+            GoldAvatar(url: url, size: 50, crown: true),
+            const SizedBox(height: 1),
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 1),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  gradient: G.vipGrad,
+                  boxShadow: G.glow(blur: 8, opacity: .45),
+                ),
+                child: const Text('المضيف', style: TextStyle(fontFamily: 'Cairo', fontSize: 9.5, fontWeight: FontWeight.w800, color: Color(0xFF4A2E00))),
+              ),
+              const SizedBox(width: 5),
+              Text(x?.name ?? 'المضيف', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.w700, color: Colors.white)),
+            ]),
+          ]),
+        ]),
+      ),
+    );
+  }
+
+  Widget _roomBanner() => Container(
+        height: 108,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+              colors: [Color(0xFF1B1550), G.purple, Color(0xFF05030F)]),
+          border: Border.all(color: G.gold.withOpacity(.85), width: 1.6),
+          boxShadow: G.glow(blur: 16, opacity: .45),
+        ),
+        child: Stack(children: [
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                gradient: RadialGradient(center: const Alignment(0, -.1), radius: .9, colors: [Colors.white.withOpacity(.18), Colors.transparent]),
+              ),
+            ),
+          ),
+          Center(
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(Icons.mic, size: 40, color: G.goldBright,
+                  shadows: [Shadow(color: G.gold, blurRadius: 18), Shadow(color: Colors.white.withOpacity(.8), blurRadius: 6)]),
+            ]),
+          ),
+          Positioned(
+            right: 14,
+            top: 0,
+            bottom: 0,
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Text(widget.name, style: G.title(18)),
+              const SizedBox(height: 2),
+              const Text('أهلا بيكم في أتلو', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, color: Color(0xFFD9D2FF))),
+            ]),
+          ),
+          Positioned(
+            left: 12,
+            bottom: 12,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                gradient: G.blueGrad,
+                border: Border.all(color: G.gold.withOpacity(.9), width: 1.2),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.people, size: 13, color: G.goldBright),
+                const SizedBox(width: 4),
+                Text('$_listeners', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white)),
+              ]),
+            ),
+          ),
+        ]),
+      );
 
   Widget _stripRow() {
     final b = _stripBanners.isEmpty ? null : _stripBanners[_stripIdx % _stripBanners.length];
@@ -1452,7 +1575,7 @@ class _RoomScreenState extends State<RoomScreen> {
       onTap: () => _seatMenu(s),
       child: Column(children: [
         Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
-          VipAvatar(name: s.name, url: pr['avatar_url'] as String?, level: lv, size: 70, speaking: s.speaking),
+          GoldAvatar(url: pr['avatar_url'] as String?, size: s.speaking ? 56 : 52, fallbackIcon: Icons.person),
           for (final f in _emojis)
             if ('${f['who']}' == s.id)
               Positioned(
@@ -1699,14 +1822,15 @@ class _RoomScreenState extends State<RoomScreen> {
               width: 62, height: 62,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Colors.white.withOpacity(.22), Colors.white.withOpacity(.07)]),
-                border: Border.all(color: Colors.white.withOpacity(.12)),
+                gradient: const RadialGradient(colors: [Color(0xFF1E1E1E), Color(0xFF080808)]),
+                border: Border.all(color: G.gold.withOpacity(.85), width: 1.6),
+                boxShadow: G.glow(blur: 10, opacity: .35),
               ),
-              child: Icon(locked ? Icons.lock : Icons.mic, color: const Color(0xFFFFE08A), size: 30),
+              child: Icon(locked ? Icons.lock : Icons.mic, color: G.goldBright, size: 28),
             ),
           ),
         ),
-        Text('$n', style: const TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold)),
+        Text(locked ? '$n' : 'فارغ', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Colors.white, fontWeight: FontWeight.w600)),
       ]);
 }
 
