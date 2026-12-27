@@ -94,6 +94,7 @@ class _RoomScreenState extends State<RoomScreen> {
   final List<Map> _custom = [];
   Map? _banner;
   List<BannerItem> _stripBanners = [];
+  bool _roomBannerOn = false;
   int _stripIdx = 0;
   int _rkLevel = 1, _rkTotal = 0, _rkTarget = 500000;
   bool _rkLaunched = false, _rkPlayed = false, _rocketFx = false;
@@ -501,6 +502,7 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 
   Future<void> _loadStrip() async {
+    await _loadRoomBannerFlag();
     final b = await loadBanners();
     if (!mounted) return;
     setState(() => _stripBanners = b.where((x) => x.active).toList());
@@ -1446,6 +1448,17 @@ class _RoomScreenState extends State<RoomScreen> {
     );
   }
 
+
+  Future<void> _loadRoomBannerFlag() async {
+    if (demo) return;
+    try {
+      final v = await Supabase.instance.client.rpc('app_flag_get', params: {'p_key': 'room_banner'});
+      if (mounted) setState(() => _roomBannerOn = (v == '1' || v == 1 || v == true));
+    } catch (_) {
+      if (mounted) setState(() => _roomBannerOn = false);
+    }
+  }
+
   Widget _roomBanner() => Container(
         height: 108,
         decoration: BoxDecoration(
@@ -1501,12 +1514,12 @@ class _RoomScreenState extends State<RoomScreen> {
       );
 
   Widget _stripRow() {
-    final b = _stripBanners.isEmpty ? null : _stripBanners[_stripIdx % _stripBanners.length];
     final pct = _rkTarget <= 0 ? 0.0 : (_rkTotal / _rkTarget).clamp(0.0, 1.0);
+    final showBanner = _roomBannerOn && _stripBanners.isNotEmpty;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
       child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        if (b != null) ...[
+        if (showBanner) ...[
           Column(mainAxisSize: MainAxisSize.min, children: [
             Container(
               width: 46,
@@ -1516,9 +1529,11 @@ class _RoomScreenState extends State<RoomScreen> {
                 border: Border.all(color: const Color(0xFFFFD36B), width: 1.6),
                 boxShadow: [BoxShadow(color: gold.withOpacity(.35), blurRadius: 10)],
                 color: const Color(0xFF241708),
-                image: b.imageUrl != null && b.imageUrl!.isNotEmpty ? DecorationImage(image: NetworkImage(b.imageUrl!), fit: BoxFit.cover) : null,
+                image: _stripBanners[_stripIdx % _stripBanners.length].imageUrl != null && _stripBanners[_stripIdx % _stripBanners.length].imageUrl!.isNotEmpty
+                    ? DecorationImage(image: NetworkImage(_stripBanners[_stripIdx % _stripBanners.length].imageUrl!), fit: BoxFit.cover)
+                    : null,
               ),
-              child: b.imageUrl == null || b.imageUrl!.isEmpty
+              child: _stripBanners[_stripIdx % _stripBanners.length].imageUrl == null || _stripBanners[_stripIdx % _stripBanners.length].imageUrl!.isEmpty
                   ? const Icon(Icons.star, color: Color(0xFFFFD36B), size: 20)
                   : null,
             ),
