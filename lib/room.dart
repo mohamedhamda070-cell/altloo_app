@@ -6,6 +6,7 @@ import 'goldtheme.dart';
 import 'customgift.dart';
 import 'imagegift.dart';
 import 'package:livekit_client/livekit_client.dart' as lk;
+import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -54,6 +55,8 @@ class _RoomScreenState extends State<RoomScreen> {
   bool _roomLocked = false;
   bool _lockedOut = false;
   bool _roomOwner = false;
+  String? _roomCover;
+  bool _canCover = false;
   bool _appOwner = false;
   Set<String> _ghosts = {};
   int _theme = 0;
@@ -79,6 +82,10 @@ class _RoomScreenState extends State<RoomScreen> {
   bool _admin = false;
   String _myId = '';
   final _chat = TextEditingController();
+  final _chatNode = FocusNode();
+  List<String> _here = [];
+  bool _following = false;
+  bool _followBusy = false;
 
   // live events
   final List<Map> _events = [];
@@ -134,6 +141,7 @@ class _RoomScreenState extends State<RoomScreen> {
     _status = '';
     _micOn = true;
     _listeners = 14;
+    _canCover = true;
     _myId = '10002';
     _host = true;
     _seats = [
@@ -150,6 +158,7 @@ class _RoomScreenState extends State<RoomScreen> {
       _prof[_seats[i].id] = {'vip_level': i, 'display_name': _seats[i].name};
     }
     _slotInfo = [for (var i = 0; i < widget.seats; i++) i < _seats.length ? _seats[i] : null];
+    _here = [for (final s in _seats) s.id, '10050', '10051', '10052', '10053'];
     if (widget.seats > 9) _lockedSet = {9};
     _charm['10015'] = 532;
     _charm['10021'] = 1200;
@@ -190,7 +199,7 @@ class _RoomScreenState extends State<RoomScreen> {
         _admin = p['role'] == 'owner' || p['role'] == 'admin';
         _appOwner = p['role'] == 'owner';
         _myId = '${p['public_id']}';
-        final r = await c.from('rooms').select('owner_id,locked,theme').eq('id', widget.roomId).single();
+        final r = await c.from('rooms').select('owner_id,locked,theme,cover_url').eq('id', widget.roomId).single();
         _host = _admin || r['owner_id'] == c.auth.currentUser!.id;
         try {
           _canMusic = _host || (await c.rpc('i_can_manage_music', params: {'p_room': widget.roomId})) == true;
@@ -200,6 +209,8 @@ class _RoomScreenState extends State<RoomScreen> {
         _roomLocked = r['locked'] == true;
         _theme = ((r['theme'] ?? 0) as num).toInt().clamp(0, 5);
         _roomOwner = r['owner_id'] == c.auth.currentUser!.id;
+        _roomCover = r['cover_url'] as String?;
+        _canCover = _host;
         if (_roomLocked && !_roomOwner && !_appOwner) _lockedOut = true;
         try {
           final g = await c.rpc('get_ghosts') as List;
@@ -208,6 +219,7 @@ class _RoomScreenState extends State<RoomScreen> {
         try {
           final op = await c.from('profiles').select('public_id').eq('id', r['owner_id']).single();
           _ownerPid = (op['public_id'] as num).toInt();
+          _loadFollow();
         } catch (_) {}
       } catch (e) {
         dlog('identity load: $e');
@@ -488,6 +500,7 @@ class _RoomScreenState extends State<RoomScreen> {
         _lockedSet = locked;
         _seats = [for (final x in slots) if (x != null) x];
         _listeners = all.length - _seats.length;
+        _here = [for (final x in _seats) x.id, for (final p in all) if (!_seats.any((s) => s.id == p.identity)) p.identity];
       } else {
         _micOn = myPub != null;
         _muted = myPub?.muted ?? false;
@@ -497,6 +510,7 @@ class _RoomScreenState extends State<RoomScreen> {
                 speaking: p.isSpeaking, muted: micPub(p)?.muted ?? false, isMe: p is lk.LocalParticipant)
         ];
         _listeners = all.length - _seats.length;
+        _here = [for (final x in _seats) x.id, for (final p in all) if (!_seats.any((s) => s.id == p.identity)) p.identity];
       }
     });
     _loadProfiles([for (final p in all) p.identity, for (final x in _seats) x.id]);
@@ -579,6 +593,89 @@ class _RoomScreenState extends State<RoomScreen> {
       await _loadSeats();
       return false;
     }
+  }
+
+  Future<void> _loadFollow() async {
+    if (demo || _ownerPid == 0) return;
+    try {
+      final r = await Supabase.instance.client.rpc('profile_card', params: {'p_public': _ownerPid});
+      if (mounted && r != null) setState(() => _following = r['i_follow'] == true);
+    } catch (_) {}
+  }
+
+  Future<void> _toggleFollow() async {
+    if (_followBusy || _ownerPid == 0) return;
+    final on = !_following;
+    setState(() {
+      _following = on;
+      _followBusy = true;
+    });
+    if (!demo) {
+      try {
+        await Supabase.instance.client.rpc('follow_user', params: {'p_public': _ownerPid, 'p_on': on});
+      } catch (_) {
+        if (mounted) {
+          setState(() => _following = !on);
+          _msg('مقدرناش نتابع');
+        }
+      }
+    }
+    if (mounted) {
+      setState(() => _followBusy = false);
+      _msg(on ? 'تابعت الغرفة ✅' : 'لغيت المتابعة');
+    }
+  }
+
+  Widget _followHeart() => InkWell(
+        onTap: _toggleFollow,
+        customBorder: const CircleBorder(),
+        child: Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: _following ? null : G.metalGrad,
+            color: _following ? const Color(0xFF140E08) : null,
+            border: Border.all(color: const Color(0xFFFFE9A8), width: 1.4),
+            boxShadow: G.glow(blur: 12, opacity: _following ? .25 : .55),
+          ),
+          child: Icon(_following ? Icons.favorite : Icons.favorite_border,
+              color: _following ? const Color(0xFFFFD700) : const Color(0xFF3A2400), size: 19),
+        ),
+      );
+
+  Widget _hereStrip() {
+    if (_here.isEmpty) return const SizedBox.shrink();
+    final show = _here.take(9).toList();
+    return SizedBox(
+      height: 32,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        reverse: true,
+        padding: EdgeInsets.zero,
+        itemCount: show.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 4),
+        itemBuilder: (_, i) {
+          final pr = _prof[show[i]] ?? const <String, dynamic>{};
+          final url = pr['avatar_url'] as String?;
+          return Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: const Color(0xFF1A1A1A),
+              border: Border.all(color: G.gold.withOpacity(.85), width: 1.3),
+              boxShadow: G.glow(blur: 6, opacity: .25),
+            ),
+            child: ClipOval(
+              child: url != null && url.isNotEmpty
+                  ? Image.network(url, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.person, size: 17, color: G.goldBright))
+                  : const Icon(Icons.person, size: 17, color: G.goldBright),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   Future<void> _followDialog() async {
@@ -1167,6 +1264,7 @@ class _RoomScreenState extends State<RoomScreen> {
     _music.dispose();
     _ch?.unsubscribe();
     _chat.dispose();
+    _chatNode.dispose();
     _room?.removeListener(_refresh);
     _room?.disconnect();
     _room?.dispose();
@@ -1275,6 +1373,26 @@ class _RoomScreenState extends State<RoomScreen> {
           SafeArea(
             child: Column(children: [
               Padding(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+                child: Row(children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(20),
+                      gradient: G.blueGrad,
+                      border: Border.all(color: G.gold.withOpacity(.9), width: 1),
+                    ),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.people, size: 12, color: G.goldBright),
+                      const SizedBox(width: 4),
+                      Text('${_here.length}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white)),
+                    ]),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(child: _hereStrip()),
+                ]),
+              ),
+              Padding(
                 padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
                 child: Row(children: [
                   _chip(Icons.headphones, '$_listeners'),
@@ -1296,6 +1414,8 @@ class _RoomScreenState extends State<RoomScreen> {
                     ),
                   const Spacer(),
                   Flexible(child: Text(widget.name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: gold))),
+                  const SizedBox(width: 6),
+                  _followHeart(),
                   if (_music.playing || (demo && Uri.base.queryParameters['music'] == '1')) ...[
                     IconButton(
                       visualDensity: VisualDensity.compact,
@@ -1381,19 +1501,10 @@ class _RoomScreenState extends State<RoomScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
                 child: Row(children: [
-                  InkWell(
-                    onTap: _gifts,
-                    customBorder: const CircleBorder(),
-                    child: Container(
-                      width: 52, height: 52,
-                      decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [Color(0xFFFFD36B), Color(0xFFB8741A)])),
-                      child: const Icon(Icons.card_giftcard, color: Colors.black, size: 28),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
                   Expanded(
                     child: TextField(
                       controller: _chat,
+                      focusNode: _chatNode,
                       onSubmitted: (_) => _sendChat(),
                       textInputAction: TextInputAction.send,
                       decoration: InputDecoration(
@@ -1407,14 +1518,6 @@ class _RoomScreenState extends State<RoomScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  _circleBtn(Icons.emoji_emotions, _emojiPicker),
-                  const SizedBox(width: 6),
-                  GestureDetector(onLongPress: _micOn ? _leaveSeat : null, child: _circleBtn(_micOn && !_muted ? Icons.mic : Icons.mic_off, _toggleMic, on: _micOn && !_muted)),
-                  const SizedBox(width: 6),
-                  _circleBtn(_speakerOn ? Icons.volume_up : Icons.volume_off, _toggleSpeaker),
-                  const SizedBox(width: 6),
-                  _circleBtn(Icons.tune, _toolsSheet),
                 ]),
               ),
             ]),
@@ -1493,16 +1596,72 @@ class _RoomScreenState extends State<RoomScreen> {
     }
   }
 
+  Future<void> _setRoomCover() async {
+    if (demo) {
+      _msg('رفع غلاف الغرفة شغال في النسخة الحقيقية');
+      return;
+    }
+    final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1000, maxHeight: 1000, imageQuality: 72);
+    if (x == null) return;
+    final bytes = await x.readAsBytes();
+    if (bytes.length > 2 * 1024 * 1024) {
+      _msg('الصورة كبيرة (أكتر من ٢ ميجا). اختار صورة أصغر');
+      return;
+    }
+    try {
+      final c = Supabase.instance.client;
+      final path = 'roomcover/${widget.roomId}_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      await c.storage.from('avatars').uploadBinary(path, bytes, fileOptions: const FileOptions(contentType: 'image/jpeg'));
+      final url = c.storage.from('avatars').getPublicUrl(path);
+      await c.from('rooms').update({'cover_url': url}).eq('id', widget.roomId);
+      if (mounted) {
+        setState(() => _roomCover = url);
+        _msg('غلاف الغرفة اتغير ✅');
+      }
+    } catch (_) {
+      if (mounted) _msg('مقدرناش نغير الغلاف (لازم تكون صاحب الغرفة)');
+    }
+  }
+
   Widget _roomBanner() => Container(
         height: 108,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(18),
-          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-              colors: [Color(0xFF1B1550), G.purple, Color(0xFF05030F)]),
+          gradient: (_roomCover != null && _roomCover!.isNotEmpty)
+              ? null
+              : const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+                  colors: [Color(0xFF1B1550), G.purple, Color(0xFF05030F)]),
+          image: (_roomCover != null && _roomCover!.isNotEmpty)
+              ? DecorationImage(image: NetworkImage(_roomCover!), fit: BoxFit.cover)
+              : null,
           border: Border.all(color: G.gold.withOpacity(.85), width: 1.6),
           boxShadow: G.glow(blur: 16, opacity: .45),
         ),
         child: Stack(children: [
+          if (_roomCover != null && _roomCover!.isNotEmpty)
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(18),
+                  gradient: LinearGradient(begin: Alignment.centerRight, end: Alignment.centerLeft,
+                      colors: [Colors.black.withOpacity(.80), Colors.black.withOpacity(.28)]),
+                ),
+              ),
+            ),
+          if (_canCover)
+            Positioned(
+              left: 8,
+              top: 8,
+              child: InkWell(
+                onTap: _setRoomCover,
+                customBorder: const CircleBorder(),
+                child: Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.black54, border: Border.all(color: G.gold.withOpacity(.9), width: 1.2)),
+                  child: const Icon(Icons.photo_camera, size: 16, color: G.goldBright),
+                ),
+              ),
+            ),
           Positioned.fill(
             child: DecoratedBox(
               decoration: BoxDecoration(
@@ -1547,44 +1706,88 @@ class _RoomScreenState extends State<RoomScreen> {
         ]),
       );
 
+  Widget _ctlBtn(IconData i, VoidCallback f, {bool on = false, Color? color}) => InkWell(
+        onTap: f,
+        customBorder: const CircleBorder(),
+        child: Container(
+          width: 38,
+          height: 38,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: on ? gold : Colors.transparent),
+          child: Icon(i, color: on ? Colors.black : (color ?? const Color(0xFFEDEDED)), size: 22),
+        ),
+      );
+
+  void _openDms() => Navigator.push(context, MaterialPageRoute(builder: (_) => const Scaffold(body: SafeArea(child: MessagesTab()))));
+
   Widget _stripRow() {
     final pct = _rkTarget <= 0 ? 0.0 : (_rkTotal / _rkTarget).clamp(0.0, 1.0);
     final showBanner = _roomBannerOn && _stripBanners.isNotEmpty;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
-      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        if (!showBanner) const SizedBox(width: 64),
+      padding: const EdgeInsets.fromLTRB(10, 2, 10, 6),
+      child: Row(children: [
         if (showBanner) ...[
-          Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFFFFD36B), width: 1.6),
-                boxShadow: [BoxShadow(color: gold.withOpacity(.35), blurRadius: 10)],
-                color: const Color(0xFF241708),
-                image: _stripBanners[_stripIdx % _stripBanners.length].imageUrl != null && _stripBanners[_stripIdx % _stripBanners.length].imageUrl!.isNotEmpty
-                    ? DecorationImage(image: NetworkImage(_stripBanners[_stripIdx % _stripBanners.length].imageUrl!), fit: BoxFit.cover)
-                    : null,
-              ),
-              child: _stripBanners[_stripIdx % _stripBanners.length].imageUrl == null || _stripBanners[_stripIdx % _stripBanners.length].imageUrl!.isEmpty
-                  ? const Icon(Icons.star, color: Color(0xFFFFD36B), size: 20)
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFFFFD36B), width: 1.6),
+              boxShadow: [BoxShadow(color: gold.withOpacity(.35), blurRadius: 10)],
+              color: const Color(0xFF241708),
+              image: _stripBanners[_stripIdx % _stripBanners.length].imageUrl != null && _stripBanners[_stripIdx % _stripBanners.length].imageUrl!.isNotEmpty
+                  ? DecorationImage(image: NetworkImage(_stripBanners[_stripIdx % _stripBanners.length].imageUrl!), fit: BoxFit.cover)
                   : null,
             ),
-            const SizedBox(height: 3),
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              for (var i = 0; i < _stripBanners.length && i < 4; i++)
-                Container(
-                  width: 4,
-                  height: 4,
-                  margin: const EdgeInsets.symmetric(horizontal: 1.5),
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: i == _stripIdx % _stripBanners.length ? const Color(0xFFFFD36B) : Colors.white38),
-                ),
-            ]),
-          ]),
-          const SizedBox(width: 18),
+            child: _stripBanners[_stripIdx % _stripBanners.length].imageUrl == null || _stripBanners[_stripIdx % _stripBanners.length].imageUrl!.isEmpty
+                ? const Icon(Icons.star, color: Color(0xFFFFD36B), size: 20)
+                : null,
+          ),
+          const SizedBox(width: 8),
         ],
+        // gift: bright gold, stands alone at the edge of the bar
+        InkWell(
+          onTap: _gifts,
+          customBorder: const CircleBorder(),
+          child: Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+                  colors: [Color(0xFFFFF9DE), Color(0xFFFFD24A), Color(0xFFC98F22), Color(0xFF8A5A10)]),
+              border: Border.all(color: const Color(0xFFFFF6D0), width: 1.6),
+              boxShadow: [
+                BoxShadow(color: gold.withOpacity(.75), blurRadius: 18, spreadRadius: 1),
+                BoxShadow(color: Colors.black.withOpacity(.55), blurRadius: 8, offset: const Offset(0, 4)),
+              ],
+            ),
+            child: const Icon(Icons.card_giftcard, color: Color(0xFF3A2400), size: 26),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Container(
+            height: 46,
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(24),
+              color: const Color(0xFF120C06).withOpacity(.92),
+              border: Border.all(color: gold.withOpacity(.38), width: 1.2),
+              boxShadow: [BoxShadow(color: Colors.black.withOpacity(.55), blurRadius: 10, offset: const Offset(0, 4))],
+            ),
+            child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+              _ctlBtn(Icons.grid_view_rounded, _toolsSheet),
+              _ctlBtn(Icons.mail_outline, _openDms),
+              _ctlBtn(Icons.chat_bubble_outline, () => _chatNode.requestFocus()),
+              _ctlBtn(Icons.sentiment_very_satisfied, _emojiPicker),
+              _ctlBtn(_micOn && !_muted ? Icons.mic : Icons.mic_off, _toggleMic, on: _micOn && !_muted),
+              _ctlBtn(_speakerOn ? Icons.volume_up : Icons.volume_off, _toggleSpeaker,
+                  color: _speakerOn ? null : Colors.redAccent),
+            ]),
+          ),
+        ),
+        const SizedBox(width: 8),
         Stack(clipBehavior: Clip.none, children: [
           RocketMini(
             level: _rkLevel,
@@ -1612,7 +1815,6 @@ class _RoomScreenState extends State<RoomScreen> {
               ),
             ),
         ]),
-        const SizedBox(width: 18),
       ]),
     );
   }
