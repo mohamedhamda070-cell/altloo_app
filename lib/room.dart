@@ -1610,7 +1610,7 @@ class _RoomScreenState extends State<RoomScreen> {
     }
     try {
       final c = Supabase.instance.client;
-      final path = 'roomcover/${widget.roomId}_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final path = '${c.auth.currentUser!.id}/roomcover_${DateTime.now().millisecondsSinceEpoch}.jpg';
       await c.storage.from('avatars').uploadBinary(path, bytes, fileOptions: const FileOptions(contentType: 'image/jpeg'));
       final url = c.storage.from('avatars').getPublicUrl(path);
       await c.from('rooms').update({'cover_url': url}).eq('id', widget.roomId);
