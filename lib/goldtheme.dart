@@ -36,6 +36,14 @@ class G {
     stops: [0, .18, .42, .62, .84, 1],
   );
 
+  // dark, polished metal: bright specular top-left, deep bronze body, dark reflection bottom-right
+  static const metalGrad = LinearGradient(
+    begin: Alignment(-0.75, -1),
+    end: Alignment(0.75, 1),
+    colors: [Color(0xFFFFF0B8), Color(0xFFD9A83C), Color(0xFF8A5A18), Color(0xFF3A2308), Color(0xFFB07C22), Color(0xFFF2D98A)],
+    stops: [0, .16, .38, .62, .84, 1],
+  );
+
   static const bronzeGrad = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
@@ -222,12 +230,15 @@ class GoldAvatar extends StatelessWidget {
       height: size + (crown ? 20 : 10),
       child: Stack(alignment: Alignment.center, children: [
         Container(
-          width: size + 8,
-          height: size + 8,
+          width: size + 10,
+          height: size + 10,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            gradient: G.goldGrad,
-            boxShadow: G.glow(blur: 16, opacity: .65),
+            gradient: G.metalGrad,
+            boxShadow: [
+              BoxShadow(color: G.goldBright.withOpacity(.45), blurRadius: 14, spreadRadius: 1),
+              BoxShadow(color: Colors.black.withOpacity(.85), blurRadius: 8, offset: const Offset(0, 3)),
+            ],
           ),
         ),
         Container(
