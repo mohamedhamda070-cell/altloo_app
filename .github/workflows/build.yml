@@ -11,6 +11,10 @@ on:
         default: staging
 permissions:
   contents: write
+# one build at a time per branch, so the newest commit is always the last to publish
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   apk:
     runs-on: ubuntu-latest
