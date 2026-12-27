@@ -95,6 +95,7 @@ class _RoomScreenState extends State<RoomScreen> {
   Map? _banner;
   List<BannerItem> _stripBanners = [];
   bool _roomBannerOn = false;
+  bool _rocketOn = false;
   int _stripIdx = 0;
   int _rkLevel = 1, _rkTotal = 0, _rkTarget = 500000;
   bool _rkLaunched = false, _rkPlayed = false, _rocketFx = false;
@@ -1219,7 +1220,8 @@ class _RoomScreenState extends State<RoomScreen> {
     } else {
       return const SizedBox.shrink();
     }
-    return Align(
+    final canDel = k == 'chat' && !demo && ('${e['user_id']}' == '$_myId' || _admin || _host);
+    final row = Align(
       alignment: Alignment.centerRight,
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 2),
@@ -1231,6 +1233,34 @@ class _RoomScreenState extends State<RoomScreen> {
         child: DefaultTextStyle(style: const TextStyle(fontSize: 13, color: Colors.white), child: t),
       ),
     );
+    if (!canDel) return row;
+    return GestureDetector(onLongPress: () => _deleteMsg(e), child: row);
+  }
+
+  Future<void> _deleteMsg(Map e) async {
+    final id = e['id'];
+    if (id == null) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('مسح الرسالة'),
+          content: const Text('الرسالة هتتشال عند كل اللي في الغرفة. متأكد؟'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('مسح')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await Supabase.instance.client.rpc('delete_room_message', params: {'p_event': id});
+      if (mounted) setState(() => _events.removeWhere((x) => x['id'] == id));
+    } catch (_) {
+      if (mounted) _msg('مقدرناش نمسح الرسالة');
+    }
   }
 
   @override
@@ -1454,6 +1484,10 @@ class _RoomScreenState extends State<RoomScreen> {
     try {
       final v = await Supabase.instance.client.rpc('app_flag_get', params: {'p_key': 'room_banner'});
       if (mounted) setState(() => _roomBannerOn = (v == '1' || v == 1 || v == true));
+      try {
+        final r = await Supabase.instance.client.rpc('app_flag_get', params: {'p_key': 'room_rocket'});
+        if (mounted) setState(() => _rocketOn = (r == '1' || r == 1 || r == true));
+      } catch (_) {}
     } catch (_) {
       if (mounted) setState(() => _roomBannerOn = false);
     }
@@ -1519,6 +1553,7 @@ class _RoomScreenState extends State<RoomScreen> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
       child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        if (!showBanner) const SizedBox(width: 64),
         if (showBanner) ...[
           Column(mainAxisSize: MainAxisSize.min, children: [
             Container(
@@ -1550,15 +1585,34 @@ class _RoomScreenState extends State<RoomScreen> {
           ]),
           const SizedBox(width: 18),
         ],
-        RocketMini(
-          level: _rkLevel,
-          pct: pct,
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => RocketScreen(roomId: widget.roomId, roomName: widget.name))),
-        ),
+        Stack(clipBehavior: Clip.none, children: [
+          RocketMini(
+            level: _rkLevel,
+            pct: pct,
+            onTap: () {
+              if (!_rocketOn) {
+                _msg('الصاروخ قريبًا 🚀');
+                return;
+              }
+              Navigator.push(context, MaterialPageRoute(builder: (_) => RocketScreen(roomId: widget.roomId, roomName: widget.name)));
+            },
+          ),
+          if (!_rocketOn)
+            Positioned(
+              top: -6,
+              right: -10,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  gradient: G.vipGrad,
+                  boxShadow: G.glow(blur: 8, opacity: .5),
+                ),
+                child: const Text('قريبًا', style: TextStyle(fontFamily: 'Cairo', fontSize: 9, fontWeight: FontWeight.w800, color: Color(0xFF4A2E00))),
+              ),
+            ),
+        ]),
         const SizedBox(width: 18),
-        _stripBtn(icon: Icons.sports_esports, color: const Color(0xFFB57BFF), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GamesScreen()))),
-        const SizedBox(width: 14),
-        _stripBtn(icon: Icons.card_giftcard, color: const Color(0xFFFFD36B), filled: true, onTap: _gifts),
       ]),
     );
   }
