@@ -424,3 +424,68 @@ class StatTriple extends StatelessWidget {
         ]),
       );
 }
+
+
+/// Heavy 3D metallic frame: polished gold border with a diagonal sheen,
+/// deep drop shadow and an inner gloss. Wraps any content.
+class MetalCard extends StatelessWidget {
+  final Widget child;
+  final double radius;
+  final Gradient? fill;
+  final EdgeInsets padding;
+  final bool sheen;
+  const MetalCard({
+    super.key,
+    required this.child,
+    this.radius = 18,
+    this.fill,
+    this.padding = EdgeInsets.zero,
+    this.sheen = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final br = BorderRadius.circular(radius);
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: br,
+        gradient: G.metalGrad,
+        boxShadow: [
+          BoxShadow(color: Colors.black.withOpacity(.9), blurRadius: 24, offset: const Offset(0, 12)),
+          BoxShadow(color: G.goldBright.withOpacity(.30), blurRadius: 18, spreadRadius: 1),
+        ],
+      ),
+      padding: const EdgeInsets.all(3.2),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(radius - 3.2),
+        child: Stack(children: [
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(radius - 3.2),
+                gradient: fill ?? G.panelGrad,
+              ),
+            ),
+          ),
+          Positioned.fill(child: IgnorePointer(child: Padding(padding: padding, child: child))),
+          if (sheen)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(radius - 3.2),
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Colors.white.withOpacity(.24), Colors.white.withOpacity(.05), Colors.transparent, Colors.black.withOpacity(.30)],
+                      stops: const [0, .28, .55, 1],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+}
