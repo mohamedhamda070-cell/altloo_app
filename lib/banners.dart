@@ -116,6 +116,7 @@ class _BannersScreenState extends State<BannersScreen> {
   List<BannerItem> items = [];
   String msg = '';
   bool roomBanner = false;
+  bool roomRocket = false;
   bool flagBusy = false;
 
   @override
@@ -131,7 +132,21 @@ class _BannersScreenState extends State<BannersScreen> {
     try {
       final f = await Supabase.instance.client.rpc('app_flag_get', params: {'p_key': 'room_banner'});
       if (mounted) setState(() => roomBanner = (f == '1' || f == 1 || f == true));
+      final r = await Supabase.instance.client.rpc('app_flag_get', params: {'p_key': 'room_rocket'});
+      if (mounted) setState(() => roomRocket = (r == '1' || r == 1 || r == true));
     } catch (_) {}
+  }
+
+  Future<void> _toggleRocket(bool v) async {
+    setState(() { roomRocket = v; flagBusy = true; });
+    if (demo) { setState(() => flagBusy = false); return; }
+    try {
+      await Supabase.instance.client.rpc('admin_flag_set', params: {'p_key': 'room_rocket', 'p_value': v ? '1' : '0'});
+      if (mounted) setState(() => msg = v ? 'الصاروخ اتفعّل' : 'الصاروخ بقى «قريبًا»');
+    } catch (_) {
+      if (mounted) setState(() { roomRocket = !v; msg = 'الحفظ فشل'; });
+    }
+    if (mounted) setState(() => flagBusy = false);
   }
 
   Future<void> _toggleRoomBanner(bool v) async {
@@ -273,6 +288,16 @@ class _BannersScreenState extends State<BannersScreen> {
                   title: const Text('بانر الغرفة (تحت المايكات)'),
                   subtitle: Text(roomBanner ? 'ظاهر جوه الغرفة' : 'متشال من الغرفة'),
                   secondary: const Icon(Icons.view_carousel),
+                ),
+              ),
+              Card(
+                child: SwitchListTile(
+                  value: roomRocket,
+                  onChanged: flagBusy ? null : _toggleRocket,
+                  activeThumbColor: gold,
+                  title: const Text('صاروخ الغرفة شغّال'),
+                  subtitle: Text(roomRocket ? 'يفتح شاشة الصاروخ' : 'ظاهر «قريبًا» ومقفول'),
+                  secondary: const Icon(Icons.rocket_launch),
                 ),
               ),
               if (msg.isNotEmpty)
