@@ -15,6 +15,9 @@ import 'rocket.dart';
 import 'dlog.dart';
 import 'dm.dart';
 import 'social.dart';
+import 'roomicons_a.dart';
+import 'tabicons.dart';
+import 'roomicons_b.dart';
 import 'store.dart';
 import 'music.dart';
 import 'minimize.dart';
@@ -85,6 +88,10 @@ class _RoomScreenState extends State<RoomScreen> {
   final _chatNode = FocusNode();
   List<String> _here = [];
   bool _following = false;
+  String? _panel;
+  double _vol = 1;
+  List<Map> _dms = [];
+  bool _dmsLoading = false;
   bool _followBusy = false;
 
   // live events
@@ -120,6 +127,8 @@ class _RoomScreenState extends State<RoomScreen> {
     });
     _rkTimer = Timer.periodic(const Duration(seconds: 15), (_) => _loadRocket());
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadStrip());
+    final pn = Uri.base.queryParameters['panel'];
+    if (pn != null && pn.isNotEmpty) WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _togglePanel(pn); });
     Badges.load().then((_) { if (mounted) setState(() {}); });
     if (demo) {
       _loadDemo();
@@ -1454,14 +1463,16 @@ class _RoomScreenState extends State<RoomScreen> {
                   child: Column(children: [
                   _hostCard(),
                   Expanded(
-                    child: GridView.count(
-                      crossAxisCount: 5,
-                      padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-                      mainAxisSpacing: 4,
-                      crossAxisSpacing: 2,
-                      childAspectRatio: 0.62,
-                      children: [for (var i = 1; i < slots; i++) _dbLoaded || demo ? _slotW(i) : (i < _seats.length ? _seat(_seats[i]) : _empty(i + 1))],
-                    ),
+                    child: _panel == null
+                        ? GridView.count(
+                            crossAxisCount: 5,
+                            padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                            mainAxisSpacing: 4,
+                            crossAxisSpacing: 2,
+                            childAspectRatio: 0.62,
+                            children: [for (var i = 1; i < slots; i++) _dbLoaded || demo ? _slotW(i) : (i < _seats.length ? _seat(_seats[i]) : _empty(i + 1))],
+                          )
+                        : _panelBody(),
                   ),
                   _stripRow(),
                   ]),
@@ -1706,6 +1717,306 @@ class _RoomScreenState extends State<RoomScreen> {
         ]),
       );
 
+  void _togglePanel(String p) {
+    setState(() => _panel = (_panel == p) ? null : p);
+    if (p == 'dms' && _panel == 'dms') _loadDms();
+  }
+
+  Future<void> _loadDms() async {
+    if (demo) {
+      if (mounted) {
+        setState(() {
+          _dmsLoading = false;
+          _dms = [
+            {'pid': 10015, 'name': 'أحمد', 'text': 'أهلاً يا محمد', 'unread': 2},
+            {'pid': 10021, 'name': 'سارة', 'text': 'تمام شكراً', 'unread': 0},
+          ];
+        });
+      }
+      return;
+    }
+    setState(() => _dmsLoading = true);
+    try {
+      final c = Supabase.instance.client;
+      final me = c.auth.currentUser!.id;
+      final rows = await c.from('dms').select().order('id', ascending: false).limit(200);
+      final last = <String, Map>{};
+      final unread = <String, int>{};
+      for (final r in rows) {
+        final peer = r['from_id'] == me ? r['to_id'] as String : r['from_id'] as String;
+        last.putIfAbsent(peer, () => Map.from(r));
+        if (r['to_id'] == me && r['read'] != true) unread[peer] = (unread[peer] ?? 0) + 1;
+      }
+      List<Map> out = [];
+      if (last.isNotEmpty) {
+        final ps = await c.from('profiles').select('id,public_id,display_name,avatar_url').inFilter('id', last.keys.toList());
+        for (final p in ps) {
+          out.add({
+            'pid': p['public_id'],
+            'name': p['display_name'],
+            'avatar': p['avatar_url'],
+            'text': last[p['id']]!['text'],
+            'unread': unread[p['id']] ?? 0,
+            'id': last[p['id']]!['id'],
+          });
+        }
+        out.sort((a, b) => (b['id'] as int).compareTo(a['id'] as int));
+      }
+      if (mounted) setState(() {
+        _dms = out;
+        _dmsLoading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _dmsLoading = false);
+    }
+  }
+
+  Future<void> _applyVol(double v) async {
+    setState(() => _vol = v);
+    final on = v > 0.01;
+    if (on != _speakerOn) {
+      setState(() => _speakerOn = on);
+      if (!demo) {
+        try { await lk.Hardware.instance.setSpeakerphoneOn(on); } catch (_) {}
+      }
+    }
+  }
+
+  Widget _panelBody() {
+    const titles = {
+      'gift': 'الهدايا',
+      'tools': 'أدوات الغرفة',
+      'dms': 'الرسائل',
+      'chat': 'دردشة الغرفة',
+      'emoji': 'الإيموجي',
+      'mic': 'المايك',
+      'speaker': 'الصوت',
+    };
+    return Container(
+      margin: const EdgeInsets.fromLTRB(6, 6, 6, 4),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1B1109).withOpacity(.97),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: gold.withOpacity(.55), width: 1.2),
+        boxShadow: [BoxShadow(color: gold.withOpacity(.18), blurRadius: 18)],
+      ),
+      child: Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(10, 6, 6, 0),
+          child: Row(children: [
+            Text(titles[_panel] ?? '', style: G.title(14)),
+            const Spacer(),
+            InkWell(
+              onTap: () => setState(() => _panel = null),
+              customBorder: const CircleBorder(),
+              child: const Padding(padding: EdgeInsets.all(4), child: Icon(Icons.close, size: 18, color: Color(0xFFFFE08A))),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 4),
+        Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(14), child: _panelContent())),
+      ]),
+    );
+  }
+
+  Widget _panelContent() {
+    switch (_panel) {
+      case 'gift':
+        return GiftSheet(roomId: widget.roomId, coins: _coins, targets: _targets());
+      case 'tools':
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(6, 6, 6, 10),
+          child: Wrap(spacing: 2, runSpacing: 14, alignment: WrapAlignment.center, children: [
+            _toolTile(_speakerOn ? Icons.volume_up : Icons.volume_off, 'كتم الغرفة', _toggleSpeaker, on: !_speakerOn),
+            _toolTile(Icons.back_hand, 'تصفيق', () => !demo ? _rpc('room_effect', {'p_room': widget.roomId, 'p_kind': 'clap'}, '👏') : null),
+            _toolTile(Icons.celebration, 'هتاف', () => !demo ? _rpc('room_effect', {'p_room': widget.roomId, 'p_kind': 'cheer'}, '🎉') : null),
+            _toolTile(Icons.sentiment_very_satisfied, 'ضحك', () => !demo ? _rpc('room_effect', {'p_room': widget.roomId, 'p_kind': 'laugh'}, '😂') : null),
+            _toolTile(Icons.palette, 'سمة الغرفة', _themePicker),
+            _toolTile(_roomLocked ? Icons.lock : Icons.lock_open, _roomLocked ? 'افتح الغرفة' : 'قفل', _lockWithPin, on: _roomLocked),
+            if (_host) _toolTile(Icons.mic, 'طلبات المايك', _toolsSheet),
+          ]),
+        );
+      case 'dms':
+        return _dmsLoading
+            ? const Center(child: CircularProgressIndicator())
+            : _dms.isEmpty
+                ? const Center(child: Text('مفيش رسائل لسه', style: TextStyle(color: Colors.white54)))
+                : ListView.separated(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    itemCount: _dms.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 6),
+                    itemBuilder: (_, i) {
+                      final d = _dms[i];
+                      return InkWell(
+                        onTap: () {
+                          setState(() => _panel = null);
+                          Navigator.push(context, MaterialPageRoute(builder: (_) => DmScreen(publicId: (d['pid'] as num).toInt(), name: '${d['name'] ?? ''}')));
+                        },
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withOpacity(.35),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: gold.withOpacity(.25)),
+                          ),
+                          child: Row(children: [
+                            GoldAvatar(url: d['avatar'] as String?, size: 34),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                                Text('${d['name'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
+                                Text('${d['text'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                              ]),
+                            ),
+                            if ((d['unread'] as int? ?? 0) > 0)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(color: G.red, borderRadius: BorderRadius.circular(10)),
+                                child: Text('${d['unread']}', style: const TextStyle(fontSize: 10, color: Colors.white, fontWeight: FontWeight.bold)),
+                              ),
+                          ]),
+                        ),
+                      );
+                    },
+                  );
+      case 'chat':
+        return Column(children: [
+          Expanded(
+            child: ListView(
+              reverse: true,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              children: [for (final e in _events.reversed.take(30)) _eventLine(e)],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
+            child: Row(children: [
+              Expanded(
+                child: TextField(
+                  controller: _chat,
+                  focusNode: _chatNode,
+                  onSubmitted: (_) => _sendChat(),
+                  textInputAction: TextInputAction.send,
+                  style: const TextStyle(fontSize: 13),
+                  decoration: InputDecoration(
+                    hintText: 'اكتب رسالة...',
+                    filled: true,
+                    fillColor: Colors.black45,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide.none),
+                    suffixIcon: IconButton(onPressed: _sendChat, icon: const Icon(Icons.send, color: gold, size: 18)),
+                  ),
+                ),
+              ),
+            ]),
+          ),
+        ]);
+      case 'emoji':
+        if (!_micOn) {
+          return const Center(child: Padding(padding: EdgeInsets.all(16), child: Text('الإيموجي المتحرك للي على المايك بس', textAlign: TextAlign.center, style: TextStyle(color: Colors.white54, fontSize: 13))));
+        }
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(10),
+          child: Wrap(spacing: 14, runSpacing: 14, alignment: WrapAlignment.center, children: [
+            for (final e in _emojiList)
+              InkWell(
+                onTap: () async {
+                  setState(() => _panel = null);
+                  if (demo) {
+                    _emojiFly(_myId, e);
+                    return;
+                  }
+                  try {
+                    await Supabase.instance.client.rpc('send_chat', params: {'p_room': widget.roomId, 'p_text': '§e:$e|$_myId'});
+                  } catch (_) {}
+                },
+                child: Text(e, style: const TextStyle(fontSize: 30)),
+              ),
+          ]),
+        );
+      case 'mic':
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(12),
+          child: Column(children: [
+            InkWell(
+              onTap: _toggleMic,
+              customBorder: const CircleBorder(),
+              child: Container(
+                width: 88,
+                height: 88,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: _micOn && !_muted ? G.metalGrad : null,
+                  color: _micOn && !_muted ? null : const Color(0xFF2A2119),
+                  border: Border.all(color: _micOn && !_muted ? const Color(0xFFFFF6D0) : Colors.white30, width: 2),
+                  boxShadow: _micOn && !_muted ? [BoxShadow(color: gold.withOpacity(.55), blurRadius: 18)] : null,
+                ),
+                child: Icon(_micOn && !_muted ? Icons.mic : Icons.mic_off, size: 40, color: _micOn && !_muted ? const Color(0xFF241708) : Colors.white70),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              _micOn ? (_muted ? 'المايك مقفول' : 'المايك شغال') : 'أنت مش على المايك',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: _micOn && !_muted ? gold : Colors.white70),
+            ),
+            const SizedBox(height: 10),
+            if (_micOn)
+              OutlinedButton.icon(
+                onPressed: () {
+                  setState(() => _panel = null);
+                  _leaveSeat();
+                },
+                icon: const Icon(Icons.logout, size: 16, color: Colors.redAccent),
+                label: const Text('الطلوع من المايك', style: TextStyle(color: Colors.redAccent, fontSize: 12)),
+                style: OutlinedButton.styleFrom(side: const BorderSide(color: Colors.redAccent)),
+              ),
+          ]),
+        );
+      case 'speaker':
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(12),
+          child: Column(children: [
+            InkWell(
+              onTap: _toggleSpeaker,
+              customBorder: const CircleBorder(),
+              child: Container(
+                width: 88,
+                height: 88,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: _speakerOn ? G.metalGrad : null,
+                  color: _speakerOn ? null : const Color(0xFF2A2119),
+                  border: Border.all(color: _speakerOn ? const Color(0xFFFFF6D0) : Colors.white30, width: 2),
+                  boxShadow: _speakerOn ? [BoxShadow(color: gold.withOpacity(.55), blurRadius: 18)] : null,
+                ),
+                child: Icon(_speakerOn ? Icons.volume_up : Icons.volume_off, size: 40, color: _speakerOn ? const Color(0xFF241708) : Colors.white70),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(_speakerOn ? 'صوت الغرفة شغال' : 'صوت الغرفة مكتوم', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: _speakerOn ? gold : Colors.white70)),
+            const SizedBox(height: 6),
+            Row(children: [
+              const Icon(Icons.volume_mute, size: 18, color: Colors.white54),
+              Expanded(
+                child: Slider(
+                  value: _vol.clamp(0.0, 1.0),
+                  activeColor: gold,
+                  inactiveColor: Colors.white24,
+                  onChanged: (v) => _applyVol(v),
+                ),
+              ),
+              const Icon(Icons.volume_up, size: 18, color: Colors.white54),
+            ]),
+            Text('${(_vol * 100).round()}%', style: const TextStyle(fontSize: 12, color: Colors.white54)),
+          ]),
+        );
+      default:
+        return const SizedBox.shrink();
+    }
+  }
+
   Widget _ctlBtn(IconData i, VoidCallback f, {bool on = false, Color? color}) => InkWell(
         onTap: f,
         customBorder: const CircleBorder(),
@@ -1715,6 +2026,22 @@ class _RoomScreenState extends State<RoomScreen> {
           alignment: Alignment.center,
           decoration: BoxDecoration(shape: BoxShape.circle, color: on ? gold : Colors.transparent),
           child: Icon(i, color: on ? Colors.black : (color ?? const Color(0xFFEDEDED)), size: 22),
+        ),
+      );
+
+  Widget _ctlArt(String k, VoidCallback f, {bool on = false}) => InkWell(
+        onTap: f,
+        customBorder: const CircleBorder(),
+        child: Container(
+          width: 37,
+          height: 37,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: on ? gold.withOpacity(.22) : Colors.transparent,
+            border: Border.all(color: on ? gold : Colors.transparent, width: 1.2),
+          ),
+          child: artImage(kRoomArtA[k] ?? kRoomArtB[k]!, size: 30),
         ),
       );
 
@@ -1747,7 +2074,7 @@ class _RoomScreenState extends State<RoomScreen> {
         ],
         // gift: bright gold, stands alone at the edge of the bar
         InkWell(
-          onTap: _gifts,
+          onTap: () => _togglePanel('gift'),
           customBorder: const CircleBorder(),
           child: Container(
             width: 48,
@@ -1762,7 +2089,10 @@ class _RoomScreenState extends State<RoomScreen> {
                 BoxShadow(color: Colors.black.withOpacity(.55), blurRadius: 8, offset: const Offset(0, 4)),
               ],
             ),
-            child: const Icon(Icons.card_giftcard, color: Color(0xFF3A2400), size: 26),
+            child: Padding(
+              padding: const EdgeInsets.all(2),
+              child: artImage(kRoomArtA['gift']!, size: 44),
+            ),
           ),
         ),
         const SizedBox(width: 8),
@@ -1777,13 +2107,12 @@ class _RoomScreenState extends State<RoomScreen> {
               boxShadow: [BoxShadow(color: Colors.black.withOpacity(.55), blurRadius: 10, offset: const Offset(0, 4))],
             ),
             child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-              _ctlBtn(Icons.grid_view_rounded, _toolsSheet),
-              _ctlBtn(Icons.mail_outline, _openDms),
-              _ctlBtn(Icons.chat_bubble_outline, () => _chatNode.requestFocus()),
-              _ctlBtn(Icons.sentiment_very_satisfied, _emojiPicker),
-              _ctlBtn(_micOn && !_muted ? Icons.mic : Icons.mic_off, _toggleMic, on: _micOn && !_muted),
-              _ctlBtn(_speakerOn ? Icons.volume_up : Icons.volume_off, _toggleSpeaker,
-                  color: _speakerOn ? null : Colors.redAccent),
+              _ctlArt('grid', () => _togglePanel('tools'), on: _panel == 'tools'),
+              _ctlArt('mail', () => _togglePanel('dms'), on: _panel == 'dms'),
+              _ctlArt('chat', () => _togglePanel('chat'), on: _panel == 'chat'),
+              _ctlArt('emoji', () => _togglePanel('emoji'), on: _panel == 'emoji'),
+              _ctlArt('mic', () => _togglePanel('mic'), on: _panel == 'mic'),
+              _ctlArt('spk', () => _togglePanel('speaker'), on: _panel == 'speaker'),
             ]),
           ),
         ),
