@@ -1478,6 +1478,7 @@ class _RoomScreenState extends State<RoomScreen> {
                   ]),
                 ),
               ),
+              if (_panel == null)
               Expanded(
                 flex: 3,
                 child: GoldPanel(
