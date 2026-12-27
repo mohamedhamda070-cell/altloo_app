@@ -442,7 +442,8 @@ class SettingsScreen extends StatelessWidget {
 /// Chat icon for the Messages tab with a red count of unread direct messages.
 class MsgTabIcon extends StatefulWidget {
   final bool selected;
-  const MsgTabIcon({super.key, this.selected = false});
+  final Color? color;
+  const MsgTabIcon({super.key, this.selected = false, this.color});
   @override
   State<MsgTabIcon> createState() => _MsgTabIconState();
 }
@@ -481,7 +482,7 @@ class _MsgTabIconState extends State<MsgTabIcon> {
   Widget build(BuildContext context) {
     return Stack(clipBehavior: Clip.none, children: [
       Icon(widget.selected ? Icons.chat_bubble : Icons.chat_bubble_outline,
-          color: widget.selected ? const Color(0xFFFFD700) : const Color(0xFF8C8C8C)),
+          color: widget.color ?? (widget.selected ? const Color(0xFFFFD700) : const Color(0xFF8C8C8C))),
       if (n > 0)
         Positioned(
           top: -5, right: -7,
