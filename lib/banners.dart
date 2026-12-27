@@ -115,6 +115,8 @@ class BannersScreen extends StatefulWidget {
 class _BannersScreenState extends State<BannersScreen> {
   List<BannerItem> items = [];
   String msg = '';
+  bool roomBanner = false;
+  bool flagBusy = false;
 
   @override
   void initState() {
@@ -125,6 +127,23 @@ class _BannersScreenState extends State<BannersScreen> {
   Future<void> _load() async {
     final v = await loadBanners();
     if (mounted) setState(() => items = v);
+    if (demo) return;
+    try {
+      final f = await Supabase.instance.client.rpc('app_flag_get', params: {'p_key': 'room_banner'});
+      if (mounted) setState(() => roomBanner = (f == '1' || f == 1 || f == true));
+    } catch (_) {}
+  }
+
+  Future<void> _toggleRoomBanner(bool v) async {
+    setState(() { roomBanner = v; flagBusy = true; });
+    if (demo) { setState(() => flagBusy = false); return; }
+    try {
+      await Supabase.instance.client.rpc('admin_flag_set', params: {'p_key': 'room_banner', 'p_value': v ? '1' : '0'});
+      if (mounted) setState(() => msg = v ? 'بانر الغرفة ظاهر' : 'بانر الغرفة اتشال');
+    } catch (_) {
+      if (mounted) setState(() { roomBanner = !v; msg = 'الحفظ فشل'; });
+    }
+    if (mounted) setState(() => flagBusy = false);
   }
 
   Future<void> _edit(BannerItem? b) async {
@@ -245,9 +264,22 @@ class _BannersScreenState extends State<BannersScreen> {
         icon: const Icon(Icons.add),
         label: const Text('بانر جديد'),
       ),
-      body: items.isEmpty
-          ? const Center(child: Text('مفيش بانرات لسه', style: TextStyle(color: Colors.white54)))
-          : ListView(padding: const EdgeInsets.all(16), children: [
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+              Card(
+                child: SwitchListTile(
+                  value: roomBanner,
+                  onChanged: flagBusy ? null : _toggleRoomBanner,
+                  activeThumbColor: gold,
+                  title: const Text('بانر الغرفة (تحت المايكات)'),
+                  subtitle: Text(roomBanner ? 'ظاهر جوه الغرفة' : 'متشال من الغرفة'),
+                  secondary: const Icon(Icons.view_carousel),
+                ),
+              ),
+              if (msg.isNotEmpty)
+                Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(msg, style: const TextStyle(color: gold))),
+              if (items.isEmpty)
+                const Padding(padding: EdgeInsets.all(20), child: Center(child: Text('مفيش بانرات لسه', style: TextStyle(color: Colors.white54)))),
+              ...[
               for (final b in items)
                 Card(
                   child: ListTile(
@@ -266,6 +298,7 @@ class _BannersScreenState extends State<BannersScreen> {
                     trailing: IconButton(icon: const Icon(Icons.delete_outline), onPressed: () => _del(b)),
                   ),
                 ),
+              ],
             ]),
     );
   }
