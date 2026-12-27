@@ -3,7 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'dart:convert';
 import 'goldtheme.dart';
+import 'rankbg_room.dart';
+import 'rankbg_charm.dart';
+import 'rankbg_wealth.dart';
 import 'main.dart' show demo, gold, card;
 import 'vipframe.dart';
 
@@ -75,7 +79,8 @@ class _RankingCardsState extends State<RankingCards> {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(12),
                   child: Stack(children: [
-                    Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: _cols[k]!)))),
+                    Positioned.fill(child: Image.memory(base64Decode(k == 'room' ? kBg_room : (k == 'charm' ? kBg_charm : kBg_wealth)), fit: BoxFit.cover, gaplessPlayback: true)),
+                    Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black.withOpacity(.55), Colors.black.withOpacity(.25), Colors.black.withOpacity(.65)])))),
                     Positioned.fill(child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Colors.white.withOpacity(.18), Colors.transparent, Colors.black.withOpacity(.30)], stops: const [0, .45, 1]))))),
                     Column(children: [
                   const SizedBox(height: 6),
