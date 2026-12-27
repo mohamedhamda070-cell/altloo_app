@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'goldtheme.dart';
 import 'main.dart' show demo, gold, card;
 import 'vipframe.dart';
 
@@ -60,15 +61,23 @@ class _RankingCardsState extends State<RankingCards> {
             child: GestureDetector(
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => RankingPanel(kind: k))),
               child: Container(
-                height: 92,
+                height: 96,
                 margin: const EdgeInsets.symmetric(horizontal: 3),
+                padding: const EdgeInsets.all(2.6),
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: _cols[k]!),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: gold, width: 2.2),
-                  boxShadow: [BoxShadow(color: gold.withOpacity(.25), blurRadius: 8)],
+                  gradient: G.metalGrad,
+                  borderRadius: BorderRadius.circular(15),
+                  boxShadow: [
+                    BoxShadow(color: Colors.black.withOpacity(.9), blurRadius: 18, offset: const Offset(0, 8)),
+                    BoxShadow(color: G.goldBright.withOpacity(.28), blurRadius: 14, spreadRadius: 1),
+                  ],
                 ),
-                child: Column(children: [
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Stack(children: [
+                    Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: _cols[k]!)))),
+                    Positioned.fill(child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Colors.white.withOpacity(.18), Colors.transparent, Colors.black.withOpacity(.30)], stops: const [0, .45, 1]))))),
+                    Column(children: [
                   const SizedBox(height: 6),
                   Text(_titles[k]!, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold)),
                   const Spacer(),
@@ -76,7 +85,9 @@ class _RankingCardsState extends State<RankingCards> {
                     for (final i in const [1, 0, 2]) _mini((tops[k] != null && tops[k]!.length > i) ? tops[k]![i] : null, i == 0 ? 34.0 : 27.0),
                   ]),
                   const SizedBox(height: 6),
-                ]),
+                    ]),
+                  ]),
+                ),
               ),
             ),
           ),
