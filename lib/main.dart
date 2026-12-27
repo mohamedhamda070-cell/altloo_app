@@ -573,11 +573,14 @@ class _HomeScreenState extends State<HomeScreen> {
       onLongPress: isAdmin ? () => _setCover(r) : null,
       onTap: () => openRoom(context, r.id, r.name, r.seats),
       child: Container(
-        padding: EdgeInsets.all(top ? 3.5 : 2),
+        padding: EdgeInsets.all(top ? 4.2 : 3.2),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(18),
-          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: fc),
-          boxShadow: top ? G.glow(blur: 12, opacity: .45) : null,
+          gradient: G.metalGrad,
+          boxShadow: [
+            BoxShadow(color: Colors.black.withOpacity(.9), blurRadius: 22, offset: const Offset(0, 10)),
+            BoxShadow(color: G.goldBright.withOpacity(top ? .34 : .20), blurRadius: 16, spreadRadius: 1),
+          ],
         ),
         foregroundDecoration: BoxDecoration(
           borderRadius: BorderRadius.circular(18),
@@ -609,6 +612,17 @@ class _HomeScreenState extends State<HomeScreen> {
                     Text(' ${r.listeners}', style: const TextStyle(fontSize: 12, color: Colors.white70)),
                   ]),
                 ]),
+              ),
+            ),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+                        colors: [Colors.white.withOpacity(.14), Colors.transparent, Colors.black.withOpacity(.28)],
+                        stops: const [0, .45, 1]),
+                  ),
+                ),
               ),
             ),
             Positioned(top: 6, right: 8, child: _shield(top ? '${i + 1}' : '', top ? _frames[i] : _frames[2], s: top ? 30 : 22)),
@@ -887,12 +901,24 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       floatingActionButton: tab == 0
-          ? FloatingActionButton.extended(
-              onPressed: _create,
-              backgroundColor: gold,
-              foregroundColor: Colors.black,
-              icon: const Icon(Icons.mic),
-              label: const Text('افتح غرفة'),
+          ? GestureDetector(
+              onTap: _create,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(30),
+                  gradient: G.metalGrad,
+                  boxShadow: [
+                    BoxShadow(color: Colors.black.withOpacity(.9), blurRadius: 22, offset: const Offset(0, 10)),
+                    BoxShadow(color: G.goldBright.withOpacity(.40), blurRadius: 18, spreadRadius: 1),
+                  ],
+                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: const [
+                  Icon(Icons.mic, color: Color(0xFF2A1800), size: 20),
+                  SizedBox(width: 8),
+                  Text('افتح غرفة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w800, color: Color(0xFF2A1800), fontSize: 15)),
+                ]),
+              ),
             )
           : null,
       bottomNavigationBar: NavigationBar(
