@@ -480,8 +480,9 @@ class _MsgTabIconState extends State<MsgTabIcon> {
   @override
   Widget build(BuildContext context) {
     return Stack(clipBehavior: Clip.none, children: [
-      Icon(widget.selected ? Icons.chat_bubble : Icons.chat_bubble_outline, color: widget.selected ? Colors.black : null),
-      if (n > 0 && !widget.selected)
+      Icon(widget.selected ? Icons.chat_bubble : Icons.chat_bubble_outline,
+          color: widget.selected ? const Color(0xFFFFD700) : const Color(0xFF8C8C8C)),
+      if (n > 0)
         Positioned(
           top: -5, right: -7,
           child: Container(
