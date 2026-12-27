@@ -435,6 +435,72 @@ class _HomeScreenState extends State<HomeScreen> {
   List<RoomItem> rooms = [];
   bool loading = true;
 
+  Widget _navItem(int i, IconData icon, String label, {Widget? iconWidget}) {
+    final sel = tab == i;
+    return Expanded(
+      child: InkWell(
+        onTap: () => setState(() => tab = i),
+        child: SizedBox(
+          height: 72,
+          child: Stack(alignment: Alignment.bottomCenter, clipBehavior: Clip.none, children: [
+            AnimatedSlide(
+              offset: Offset(0, sel ? -0.62 : 0),
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOut,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                margin: const EdgeInsets.only(bottom: 22),
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: sel
+                      ? const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+                          colors: [Color(0xFFFFF9DE), Color(0xFFFFD24A), Color(0xFFC98F22)])
+                      : null,
+                  border: Border.all(color: sel ? const Color(0xFFFFF6D0) : Colors.transparent, width: 1.4),
+                  boxShadow: sel
+                      ? [BoxShadow(color: gold.withOpacity(.6), blurRadius: 16, spreadRadius: 1), BoxShadow(color: Colors.black.withOpacity(.5), blurRadius: 8, offset: const Offset(0, 4))]
+                      : null,
+                ),
+                child: Center(
+                  child: iconWidget ?? Icon(icon, size: 24, color: sel ? const Color(0xFF241708) : const Color(0xFF8C8C8C)),
+                ),
+              ),
+            ),
+            Positioned(
+              bottom: 8,
+              child: Text(label,
+                  style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 11,
+                    fontWeight: sel ? FontWeight.w800 : FontWeight.w600,
+                    color: sel ? const Color(0xFFFFD700) : const Color(0xFF8C8C8C),
+                  )),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _bottomBar() => Container(
+        height: 74,
+        decoration: const BoxDecoration(
+          color: Color(0xFF0A0A0A),
+          border: Border(top: BorderSide(color: Color(0x33FFD700))),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Row(children: [
+            _navItem(0, Icons.home, 'الغرفة'),
+            _navItem(1, Icons.chat_bubble, 'الدردشة', iconWidget: MsgTabIcon(selected: tab == 1, color: tab == 1 ? const Color(0xFF241708) : const Color(0xFF8C8C8C))),
+            _navItem(2, Icons.person, 'حسابي'),
+          ]),
+        ),
+      );
+
+
   @override
   void initState() {
     super.initState();
@@ -939,17 +1005,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             )
           : null,
-      bottomNavigationBar: NavigationBar(
-        backgroundColor: const Color(0xFF0A0A0A),
-        indicatorColor: gold,
-        selectedIndex: tab,
-        onDestinationSelected: (i) => setState(() => tab = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined, color: Color(0xFF8C8C8C)), selectedIcon: Icon(Icons.home, color: Color(0xFFFFD700)), label: 'الغرفة'),
-          NavigationDestination(icon: MsgTabIcon(), selectedIcon: MsgTabIcon(selected: true), label: 'الدردشة'),
-          NavigationDestination(icon: Icon(Icons.person_outline, color: Color(0xFF8C8C8C)), selectedIcon: Icon(Icons.person, color: Color(0xFFFFD700)), label: 'حسابي'),
-        ],
-      ),
+      bottomNavigationBar: _bottomBar(),
       body: loading
           ? const Center(child: CircularProgressIndicator())
           : [_rooms(), const MessagesTab(), _account()][tab],
