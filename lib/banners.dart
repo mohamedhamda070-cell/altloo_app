@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'goldtheme.dart';
 import 'main.dart' show demo, gold, card, redBanner;
 
 class BannerItem {
@@ -67,13 +68,11 @@ class _BannerCarouselState extends State<BannerCarousel> {
     super.dispose();
   }
 
-  Widget _one(BannerItem b) => Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: gold.withOpacity(.6)),
-          gradient: const LinearGradient(colors: [redBanner, Color(0xFF4A1010)]),
-          image: b.imageUrl == null ? null : DecorationImage(image: NetworkImage(b.imageUrl!), fit: BoxFit.cover),
-        ),
+  Widget _one(BannerItem b) => MetalCard(
+        radius: 18,
+        fill: const LinearGradient(colors: [redBanner, Color(0xFF4A1010)]),
+        child: Container(
+        decoration: b.imageUrl == null ? null : BoxDecoration(image: DecorationImage(image: NetworkImage(b.imageUrl!), fit: BoxFit.cover)),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         alignment: Alignment.centerRight,
         child: (b.title.isEmpty && b.subtitle.isEmpty)
@@ -84,6 +83,7 @@ class _BannerCarouselState extends State<BannerCarousel> {
                 if (b.subtitle.isNotEmpty)
                   Text(b.subtitle, style: const TextStyle(color: Colors.white, fontSize: 13, shadows: [Shadow(blurRadius: 6, color: Colors.black)])),
               ]),
+        ),
       );
 
   @override
