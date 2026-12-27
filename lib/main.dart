@@ -3,6 +3,7 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData, FontLoader
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'dart:convert' show base64Decode;
 import 'dart:ui' show PlatformDispatcher;
 
 import 'admin.dart';
@@ -16,6 +17,9 @@ import 'customgift.dart';
 import 'prettyid.dart';
 import 'userbadges.dart';
 import 'ranking.dart';
+import 'frame_top1.dart';
+import 'frame_top2.dart';
+import 'frame_top3.dart';
 import 'dailycoins.dart';
 import 'roomsettings.dart';
 import 'announce.dart';
@@ -120,9 +124,16 @@ class AltlooApp extends StatelessWidget {
         ),
         navigationBarTheme: NavigationBarThemeData(
           backgroundColor: const Color(0xEE24170B),
-          indicatorColor: gold,
+          indicatorColor: Colors.transparent,
           height: 66,
-          labelTextStyle: WidgetStateProperty.all(const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+          labelTextStyle: WidgetStateProperty.resolveWith((st) => TextStyle(
+                fontSize: 12,
+                fontWeight: st.contains(WidgetState.selected) ? FontWeight.w800 : FontWeight.w600,
+                color: st.contains(WidgetState.selected) ? const Color(0xFFFFD700) : const Color(0xFF8C8C8C),
+              )),
+          iconTheme: WidgetStateProperty.resolveWith((st) => IconThemeData(
+                color: st.contains(WidgetState.selected) ? const Color(0xFFFFD700) : const Color(0xFF8C8C8C),
+              )),
         ),
         dialogTheme: DialogThemeData(
           backgroundColor: const Color(0xFF24170B),
@@ -565,6 +576,14 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Text(t, style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: s * .5)),
       );
 
+  static const _topFrames = [kTop3, kTop2, kTop1]; // rank1=red, rank2=blue, rank3=gold
+
+  Widget _topFrame(int i) => Image.memory(
+        base64Decode(_topFrames[i]),
+        fit: BoxFit.fill,
+        gaplessPlayback: true,
+      );
+
   Widget _roomCard(RoomItem r, int i) {
     final top = i < 3;
     final fc = top ? const [G.goldHi, G.goldBright, G.goldMid, G.bronze, G.goldBright] : const [G.bronzeLight, G.bronzeDark, G.bronze];
@@ -625,8 +644,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ),
-            Positioned(top: 6, right: 8, child: _shield(top ? '${i + 1}' : '', top ? _frames[i] : _frames[2], s: top ? 30 : 22)),
-            if (top) Positioned(top: 8, left: 8, child: Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1), decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(8)), child: Text('TOP ${i + 1}', style: const TextStyle(fontSize: 10, color: gold, fontWeight: FontWeight.bold)))),
+            if (!top) Positioned(top: 6, right: 8, child: _shield('', _frames[2], s: 22)),
+            if (top) Positioned(left: -7, top: -7, right: -7, bottom: -7, child: IgnorePointer(child: _topFrame(i))),
           ]),
         ),
       ),
@@ -805,7 +824,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 GoldTile(icon: Icons.work, label: 'الحقيبة', onTap: () => _soonPage('الحقيبة')),
                 GoldTile(icon: Icons.military_tech, label: 'الأوسمة', onTap: () => _soonPage('الأوسمة')),
                 GoldTile(icon: Icons.shield, label: 'المستوى', onTap: () => _soonPage('المستوى')),
-                GoldTile(icon: Icons.storefront, label: 'المتجر', onTap: () => setState(() => tab = 1)),
               ]),
               const SizedBox(height: 14),
               Row(mainAxisAlignment: MainAxisAlignment.start, children: [
@@ -927,16 +945,14 @@ class _HomeScreenState extends State<HomeScreen> {
         selectedIndex: tab,
         onDestinationSelected: (i) => setState(() => tab = i),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home, color: Colors.black), label: 'الغرف'),
-          NavigationDestination(icon: Icon(Icons.storefront_outlined), selectedIcon: Icon(Icons.storefront, color: Colors.black), label: 'المتجر'),
-          NavigationDestination(icon: Icon(Icons.sports_esports_outlined), selectedIcon: Icon(Icons.sports_esports, color: Colors.black), label: 'ألعاب'),
-          NavigationDestination(icon: MsgTabIcon(), selectedIcon: MsgTabIcon(selected: true), label: 'الرسائل'),
-          NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person, color: Colors.black), label: 'خاصتي'),
+          NavigationDestination(icon: Icon(Icons.home_outlined, color: Color(0xFF8C8C8C)), selectedIcon: Icon(Icons.home, color: Color(0xFFFFD700)), label: 'الغرفة'),
+          NavigationDestination(icon: MsgTabIcon(), selectedIcon: MsgTabIcon(selected: true), label: 'الدردشة'),
+          NavigationDestination(icon: Icon(Icons.person_outline, color: Color(0xFF8C8C8C)), selectedIcon: Icon(Icons.person, color: Color(0xFFFFD700)), label: 'حسابي'),
         ],
       ),
       body: loading
           ? const Center(child: CircularProgressIndicator())
-          : [_rooms(), const StoreScreen(), const GamesScreen(), const MessagesTab(), _account()][tab],
+          : [_rooms(), const MessagesTab(), _account()][tab],
     );
   }
 }
