@@ -1481,18 +1481,18 @@ class _RoomScreenState extends State<RoomScreen> {
                       const Spacer(),
                       Text('دردشة الغرفة', style: G.title(14)),
                     ]),
-                    const SizedBox(height: 4),
+                    Container(
+                      margin: const EdgeInsets.only(top: 6, bottom: 4),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(color: gold.withOpacity(.10), borderRadius: BorderRadius.circular(8), border: Border.all(color: gold.withOpacity(.32))),
+                      child: const Text('📌 نتمنى لكم وقت ممتع • ممنوع الكلام في السياسة',
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Color(0xFFFFE08A))),
+                    ),
                     Expanded(child: ListView(
                   reverse: true,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  padding: const EdgeInsets.fromLTRB(12, 2, 12, 0),
                   children: [
                     for (final e in _events.reversed.take(30)) _eventLine(e),
-                    Container(
-                      margin: const EdgeInsets.only(top: 4, bottom: 6),
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(color: gold.withOpacity(.12), borderRadius: BorderRadius.circular(12), border: Border.all(color: gold.withOpacity(.4))),
-                      child: const Text('📌 نتمنى لكم وقت ممتع في altloo\nممنوع الكلام في السياسة أو أي كلام خارج.', style: TextStyle(fontSize: 12, color: Color(0xFFFFE08A), height: 1.5)),
-                    ),
                   ],
                     )),
                   ]),
@@ -1788,7 +1788,7 @@ class _RoomScreenState extends State<RoomScreen> {
           ),
         ),
         const SizedBox(width: 8),
-        Stack(clipBehavior: Clip.none, children: [
+        Column(mainAxisSize: MainAxisSize.min, children: [
           RocketMini(
             level: _rkLevel,
             pct: pct,
@@ -1801,18 +1801,15 @@ class _RoomScreenState extends State<RoomScreen> {
             },
           ),
           if (!_rocketOn)
-            Positioned(
-              top: -6,
-              right: -10,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(10),
-                  gradient: G.vipGrad,
-                  boxShadow: G.glow(blur: 8, opacity: .5),
-                ),
-                child: const Text('قريبًا', style: TextStyle(fontFamily: 'Cairo', fontSize: 9, fontWeight: FontWeight.w800, color: Color(0xFF4A2E00))),
+            Container(
+              margin: const EdgeInsets.only(top: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                gradient: G.vipGrad,
+                boxShadow: G.glow(blur: 8, opacity: .5),
               ),
+              child: const Text('قريبًا', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF4A2E00))),
             ),
         ]),
       ]),
