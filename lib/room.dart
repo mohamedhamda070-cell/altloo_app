@@ -1171,6 +1171,15 @@ class _RoomScreenState extends State<RoomScreen> {
               ),
             if (s.isMe)
               ListTile(
+                leading: Icon(_muted ? Icons.mic : Icons.mic_off, color: gold),
+                title: Text(_muted ? 'افتح المايك' : 'اكتم المايك'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _toggleMic();
+                },
+              ),
+            if (s.isMe)
+              ListTile(
                 leading: const Icon(Icons.arrow_downward, color: gold),
                 title: const Text('انزل من المايك'),
                 onTap: () {
