@@ -159,9 +159,9 @@ class MeRow extends StatelessWidget {
   final String? cover;
   final String line;
   final String pill;
-  final int count;
+  final int? count;
   final VoidCallback? onTap;
-  const MeRow({super.key, required this.name, required this.line, this.cover, this.pill = 'غرفة', this.count = 0, this.onTap});
+  const MeRow({super.key, required this.name, required this.line, this.cover, this.pill = 'غرفة', this.count, this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -195,16 +195,24 @@ class MeRow extends StatelessWidget {
             ]),
           ),
           const SizedBox(width: 8),
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            Text('${fmtNum(count)}',
-                style: const TextStyle(fontFamily: 'Cairo', fontSize: 13.5, fontWeight: FontWeight.w800, color: Colors.white)),
-            const SizedBox(width: 3),
-            Icon(Icons.people_alt_rounded, color: G.goldBright.withOpacity(.9), size: 17),
-          ]),
+          if (count != null)
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              Text('${fmtNum(count!)}',
+                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 13.5, fontWeight: FontWeight.w800, color: Colors.white)),
+              const SizedBox(width: 3),
+              Icon(Icons.people_alt_rounded, color: G.goldBright.withOpacity(.9), size: 17),
+            ]),
         ]),
       ),
     );
   }
+}
+
+class MePerson {
+  final String id, name;
+  final String? avatar;
+  final int publicId;
+  MePerson(this.id, this.name, this.publicId, {this.avatar});
 }
 
 class MeRoom {
@@ -227,12 +235,54 @@ class MeRooms extends StatefulWidget {
 class _MeRoomsState extends State<MeRooms> {
   int sel = 0;
   bool busy = true;
-  List<MeRoom> recent = [], joined = [], following = [];
+  List<MeRoom> recent = [], joined = [];
+  List<MePerson> following = [];
+  bool followErr = false;
 
   @override
   void initState() {
     super.initState();
+    if (demo) {
+      final sub = int.tryParse(Uri.base.queryParameters['sub'] ?? '');
+      if (sub != null && sub >= 0 && sub < 3) sel = sub;
+    }
     _load();
+  }
+
+  /// Who I follow: reads the real follows table (first matching id column wins).
+  Future<void> _loadFollowing(SupabaseClient c, String uid) async {
+    const pairs = [
+      ['follower_id', 'following_id'],
+      ['follower', 'following'],
+      ['from_id', 'to_id'],
+      ['user_id', 'target_id'],
+      ['owner_id', 'followed_id'],
+    ];
+    for (final pr in pairs) {
+      try {
+        final rows = await c.from('follows').select().eq(pr[0], uid);
+        final ids = <String>[];
+        for (final r in rows) {
+          final v = r[pr[1]];
+          if (v is String && v.isNotEmpty) ids.add(v);
+        }
+        if (ids.isEmpty) {
+          following = [];
+          followErr = false;
+          return;
+        }
+        final profs = await c.from('profiles').select('id,public_id,display_name,avatar_url').inFilter('id', ids);
+        following = [
+          for (final p in profs)
+            MePerson('${p['id']}', '${p['display_name'] ?? '—'}', (p['public_id'] as num?)?.toInt() ?? 0, avatar: p['avatar_url'] as String?)
+        ];
+        followErr = false;
+        return;
+      } catch (_) {
+        continue;
+      }
+    }
+    followErr = true;
   }
 
   Future<void> _load() async {
@@ -244,7 +294,10 @@ class _MeRoomsState extends State<MeRooms> {
           MeRoom('3', 'أغاني وطرب', 12, inside: 9),
         ];
         joined = recent.take(2).toList();
-        following = [];
+        following = [
+          MePerson('u1', 'أحمد سيد', 10021),
+          MePerson('u2', 'سارة محمد', 10055),
+        ];
         busy = false;
       });
       return;
@@ -270,6 +323,7 @@ class _MeRoomsState extends State<MeRooms> {
       for (final m in all) {
         m.inside = seats[m.id] ?? 0;
       }
+      await _loadFollowing(c, c.auth.currentUser!.id);
       if (!mounted) return;
       setState(() {
         recent = all;
@@ -283,24 +337,40 @@ class _MeRoomsState extends State<MeRooms> {
 
   @override
   Widget build(BuildContext context) {
-    final list = sel == 0 ? recent : (sel == 1 ? joined : following);
+    final rooms = sel == 0 ? recent : (sel == 1 ? joined : const <MeRoom>[]);
+    final people = sel == 2 ? following : const <MePerson>[];
+    final empty = sel == 2 ? (followErr || people.isEmpty) : rooms.isEmpty;
     return Column(children: [
       MeTabs(sel: sel, onPick: (i) => setState(() => sel = i)),
       const SizedBox(height: 10),
       if (busy)
         const Padding(padding: EdgeInsets.symmetric(vertical: 24), child: Center(child: CircularProgressIndicator()))
-      else if (list.isEmpty)
+      else if (empty)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 26),
           child: Column(children: [
             Icon(sel == 2 ? Icons.person_add_alt : Icons.meeting_room_outlined, color: G.gold.withOpacity(.6), size: 34),
             const SizedBox(height: 8),
-            Text(sel == 2 ? 'لسه مش متابع حد' : 'لسه مفيش غرف هنا',
+            Text(
+                sel == 2
+                    ? (followErr ? 'تعذر تحميل المتابَعين' : 'لسه مش متابع حد')
+                    : 'لسه مفيش غرف هنا',
                 style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF9A9A9A))),
           ]),
         )
+      else if (sel == 2)
+        for (final p in people)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 9),
+            child: MeRow(
+              name: p.name,
+              cover: p.avatar,
+              pill: 'ID ${p.publicId}',
+              line: 'بتتابعه',
+            ),
+          )
       else
-        for (final r in list)
+        for (final r in rooms)
           Padding(
             padding: const EdgeInsets.only(bottom: 9),
             child: MeRow(
