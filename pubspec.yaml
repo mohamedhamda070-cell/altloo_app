@@ -74,6 +74,8 @@ flutter:
     - assets/icon.png
     - assets/vip/
     - assets/fx/
+    - assets/throne.png
+    - assets/gift3d.png
 
   # To add assets to your application, add an assets section, like this:
   # assets:
