@@ -137,6 +137,7 @@ class _RoomScreenState extends State<RoomScreen> {
       final inv = Uri.base.queryParameters['inv'];
       if (inv == 'slot') { _micOn = true; WidgetsBinding.instance.addPostFrameCallback((_) => _slotTap(11)); }
       if (inv == 'sheet') WidgetsBinding.instance.addPostFrameCallback((_) => _inviteSheet(2));
+      if (Uri.base.queryParameters['gift'] == '1') WidgetsBinding.instance.addPostFrameCallback((_) => _gifts());
       if (inv == 'prompt') WidgetsBinding.instance.addPostFrameCallback((_) => _inviteReceived({'name': 'سهرة الشلة', 'payload': {'idx': 2}}));
       if (inv == 'tools') WidgetsBinding.instance.addPostFrameCallback((_) => _toolsSheet());
       if (inv == 'music') WidgetsBinding.instance.addPostFrameCallback((_) => hostMusicSheet(context, widget.roomId, Uri.base.queryParameters['music'] == '1', music: _music));
@@ -1126,8 +1127,10 @@ class _RoomScreenState extends State<RoomScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF1B1109),
+      backgroundColor: const Color(0xFF14110C),
+      barrierColor: Colors.black54,
       useRootNavigator: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
       builder: (_) => GiftSheet(roomId: widget.roomId, coins: _coins, targets: only ?? _targets()),
     ).then((_) async {
       if (demo) return;
@@ -1438,7 +1441,7 @@ class _RoomScreenState extends State<RoomScreen> {
                     ],
                   ),
                 ),
-                onGift: () => _togglePanel('gift'),
+                onGift: _gifts,
                 onTools: () => _togglePanel('tools'),
                 onDms: _openDms,
                 onEmoji: _emojiPicker,

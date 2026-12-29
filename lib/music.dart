@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:audioplayers/audioplayers.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -112,6 +114,10 @@ class _MusicList extends StatefulWidget {
 class _MusicListState extends State<_MusicList> {
   List<Map> songs = [];
   bool loading = true;
+  bool shuffle = false;
+  bool showList = true;
+  double vol = 0.8;
+  double _posMs = 0, _durMs = 0;
 
   @override
   void initState() {
@@ -162,8 +168,30 @@ class _MusicListState extends State<_MusicList> {
   Future<void> _step(int d) async {
     if (songs.isEmpty) return;
     final c = _cur;
-    final i = c < 0 ? 0 : (c + d + songs.length) % songs.length;
+    int i;
+    if (shuffle && songs.length > 1) {
+      final r = Random();
+      do {
+        i = r.nextInt(songs.length);
+      } while (i == c);
+    } else {
+      i = c < 0 ? 0 : (c + d + songs.length) % songs.length;
+    }
     await _send('${songs[i]['url']}', '${songs[i]['title']}', true);
+  }
+
+  void _setVol(double v) {
+    setState(() => vol = v.clamp(0.0, 1.0));
+    try {
+      widget.music?.player.setVolume(vol);
+    } catch (_) {}
+  }
+
+  void _seekTo(double ms) {
+    setState(() => _posMs = ms);
+    try {
+      widget.music?.player.seek(Duration(milliseconds: ms.round()));
+    } catch (_) {}
   }
 
   Future<void> _togglePause() async {
@@ -203,46 +231,109 @@ class _MusicListState extends State<_MusicList> {
 
   String _fmt(Duration d) => '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
 
+  Widget _round(IconData i, VoidCallback? f, {bool big = false, bool active = false}) => InkWell(
+        onTap: f,
+        customBorder: const CircleBorder(),
+        child: Container(
+          width: big ? 64 : 42,
+          height: big ? 64 : 42,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: big ? gold : (active ? gold.withOpacity(.20) : Colors.transparent),
+            border: Border.all(color: active || big ? gold : Colors.white24, width: 1.4),
+            boxShadow: big ? [BoxShadow(color: gold.withOpacity(.45), blurRadius: 16)] : null,
+          ),
+          child: Icon(i, color: big ? const Color(0xFF1A1206) : (active ? gold : Colors.white70), size: big ? 34 : 22),
+        ),
+      );
+
   Widget _player() {
     final m = widget.music;
     final playing = m?.playing == true || (demo && widget.playing);
     if (!playing) return const SizedBox.shrink();
     final paused = m?.paused == true;
+    final dur = _durMs > 0 ? _durMs : 1;
     return Container(
-      margin: const EdgeInsets.fromLTRB(12, 6, 12, 8),
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-      decoration: BoxDecoration(color: const Color(0xFF2A241E), borderRadius: BorderRadius.circular(18), border: Border.all(color: gold.withOpacity(.5))),
+      margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFF080706),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: gold.withOpacity(.55), width: 1.2),
+        boxShadow: [BoxShadow(color: gold.withOpacity(.18), blurRadius: 18)],
+      ),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(paused ? 'متوقفة مؤقتًا: ${m?.title ?? ''}' : 'شغّالة دلوقتي: ${m?.title ?? 'أغنية الصباح'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-        if (m != null)
-          StreamBuilder<Duration>(
-            stream: m.player.onPositionChanged,
-            builder: (_, sp) => StreamBuilder<Duration>(
-              stream: m.player.onDurationChanged,
+        Text(
+          paused ? 'متوقفة مؤقتًا · ${m?.title ?? ''}' : 'شغّالة دلوقتي · ${m?.title ?? 'أغنية الصباح'}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 13),
+        ),
+        const SizedBox(height: 6),
+        StreamBuilder<Duration>(
+          stream: m?.player.onPositionChanged,
+          builder: (_, sp) {
+            if (sp.data != null) _posMs = sp.data!.inMilliseconds.toDouble();
+            return StreamBuilder<Duration>(
+              stream: m?.player.onDurationChanged,
               builder: (_, sd) {
-                final pos = sp.data ?? Duration.zero, dur = sd.data ?? Duration.zero;
-                final v = dur.inMilliseconds > 0 ? (pos.inMilliseconds / dur.inMilliseconds).clamp(0.0, 1.0) : 0.0;
-                return Row(children: [
-                  Text(_fmt(pos), style: const TextStyle(color: Colors.white54, fontSize: 11)),
-                  Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: LinearProgressIndicator(value: v, minHeight: 4, color: gold, backgroundColor: Colors.white12))),
-                  Text(_fmt(dur), style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                if (sd.data != null) _durMs = sd.data!.inMilliseconds.toDouble();
+                return Column(children: [
+                  Row(children: [
+                    Text(_fmt(Duration(milliseconds: _posMs.round())), style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                    Expanded(
+                      child: SliderTheme(
+                        data: SliderThemeData(
+                          trackHeight: 3,
+                          activeTrackColor: gold,
+                          inactiveTrackColor: Colors.white24,
+                          thumbColor: Colors.white,
+                          overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+                          thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                        ),
+                        child: Slider(
+                          value: _posMs.clamp(0, dur).toDouble(),
+                          max: dur.toDouble(),
+                          onChanged: (v) => setState(() => _posMs = v),
+                          onChangeEnd: _seekTo,
+                        ),
+                      ),
+                    ),
+                    Text(_fmt(Duration(milliseconds: _durMs.round())), style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                  ]),
                 ]);
               },
+            );
+          },
+        ),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+          _round(Icons.queue_music, () => setState(() => showList = !showList), active: showList),
+          _round(Icons.skip_previous, () => _step(-1)),
+          _round(paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+              playing ? () async { if (m == null || !m.playing) { if (songs.isNotEmpty) await _play(songs[_cur < 0 ? 0 : _cur]); } else { await _togglePause(); } } : null,
+              big: true),
+          _round(Icons.skip_next, () => _step(1)),
+          _round(Icons.shuffle, () => setState(() => shuffle = !shuffle), active: shuffle),
+        ]),
+        const SizedBox(height: 8),
+        Row(children: [
+          InkWell(onTap: () => _setVol(vol - .1), child: const Icon(Icons.remove, color: gold, size: 20)),
+          Expanded(
+            child: SliderTheme(
+              data: SliderThemeData(
+                trackHeight: 3,
+                activeTrackColor: gold,
+                inactiveTrackColor: Colors.white24,
+                thumbColor: gold,
+                overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+              ),
+              child: Slider(value: vol, onChanged: _setVol),
             ),
           ),
-        const SizedBox(height: 8),
-        Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-          _ctl(Icons.stop, _stop),
-          _ctl(Icons.skip_next, () => _step(1)),
-          _ctl(paused ? Icons.play_arrow : Icons.pause, _togglePause, big: true),
-          _ctl(Icons.skip_previous, () => _step(-1)),
-        ]),
-        const SizedBox(height: 4),
-        const Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-          Text('إيقاف', style: TextStyle(color: Colors.white54, fontSize: 11)),
-          Text('التالي', style: TextStyle(color: Colors.white54, fontSize: 11)),
-          Text('إيقاف مؤقت / تشغيل', style: TextStyle(color: Colors.white54, fontSize: 11)),
-          Text('السابق', style: TextStyle(color: Colors.white54, fontSize: 11)),
+          InkWell(onTap: () => _setVol(vol + .1), child: const Icon(Icons.add, color: gold, size: 20)),
+          const SizedBox(width: 6),
+          InkWell(onTap: _stop, child: const Icon(Icons.stop_circle_outlined, color: Colors.white54, size: 20)),
         ]),
       ]),
     );
@@ -313,7 +404,7 @@ class _MusicListState extends State<_MusicList> {
                 const Padding(padding: EdgeInsets.all(28), child: CircularProgressIndicator())
               else if (songs.isEmpty)
                 _emptyState()
-              else
+              else if (showList)
                 Flexible(
                   child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(12, 4, 12, 18), children: [
                     for (final s in songs)
