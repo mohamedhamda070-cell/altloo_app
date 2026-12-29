@@ -808,7 +808,39 @@ class _HomeScreenState extends State<HomeScreen> {
             publicId: publicId ?? 0,
             onOpen: (id, nm, st) => openRoom(context, id, nm, st),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 14),
+          Center(
+            child: InkWell(
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => _morePage())),
+              borderRadius: BorderRadius.circular(30),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(30),
+                  color: Colors.white.withOpacity(.05),
+                  border: Border.all(color: G.gold.withOpacity(.45), width: 1),
+                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.more_horiz, color: G.goldBright, size: 18),
+                  const SizedBox(width: 6),
+                  Text('المزيد', style: TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.w700, color: G.goldBright)),
+                ]),
+              ),
+            ),
+          ),
+        ]),
+      );
+
+  Widget _morePage() => Scaffold(
+        backgroundColor: const Color(0xFF0A0A0A),
+        appBar: AppBar(
+          backgroundColor: const Color(0xFF0A0A0A),
+          centerTitle: true,
+          leading: IconButton(icon: const Icon(Icons.arrow_back_ios_new, color: G.gold, size: 18), onPressed: () => Navigator.pop(context)),
+          title: const Text('المزيد', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w800, color: G.goldHi)),
+        ),
+        body: SmokeBackground(
+          child: ListView(padding: const EdgeInsets.fromLTRB(14, 12, 14, 26), children: [
           if (false) Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             _roundIcon(Icons.ios_share, () {
               Clipboard.setData(ClipboardData(text: '$publicId'));
@@ -928,7 +960,8 @@ class _HomeScreenState extends State<HomeScreen> {
             _row(Icons.info_outline, 'عن التطبيق', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutScreen()))),
           ],
           _row(Icons.logout, 'تسجيل خروج', () { if (!demo) Supabase.instance.client.auth.signOut(); }, tint: const Color(0xFFFF8A8A)),
-        ]),
+          ]),
+        ),
       );
 
   Widget _soon(String t) => Center(
