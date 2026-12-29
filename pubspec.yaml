@@ -81,6 +81,7 @@ flutter:
     - assets/rail_bar.png
     - assets/rail_game.png
     - assets/gift_btn.png
+    - assets/frames/
 
   # To add assets to your application, add an assets section, like this:
   # assets:
