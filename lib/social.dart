@@ -13,6 +13,8 @@ import 'userbadges.dart';
 import 'main.dart' show demo, gold, card, bg, buildTag;
 import 'room.dart' show rankName, rankColor;
 import 'vipframe.dart';
+import 'wallet.dart' show RechargeScreen, ProfileEditScreen;
+import 'userframe.dart';
 
 SupabaseClient get _c => Supabase.instance.client;
 Widget _rtl(Widget w) => Directionality(textDirection: TextDirection.rtl, child: w);
@@ -45,8 +47,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (demo) {
       setState(() {
         loading = false;
+        mine = true;
         p = {
-          'name': 'محمد', 'public_id': widget.publicId, 'vip': 3, 'followers': 12, 'following': 7, 'i_follow': false, 'gifts_in': 54000,
+          'name': 'النجم الساطع', 'public_id': widget.publicId, 'vip': 3, 'followers': 12, 'following': 9, 'visitors': 74, 'i_follow': false, 'gifts_in': 17,
           'wall': [
             {'name': 'وردة', 'icon': 'rose', 'qty': 12},
             {'name': 'تاج', 'icon': 'crown', 'qty': 4},
@@ -61,6 +64,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       final r = await _c.rpc('profile_card', params: {'p_public': widget.publicId});
       final me = await _c.from('profiles').select('public_id').eq('id', _c.auth.currentUser!.id).single();
+      if ((me['public_id'] as num).toInt() == widget.publicId) {
+        try {
+          final w = await _c.from('wallets').select('balance').eq('user_id', _c.auth.currentUser!.id).single();
+          if (r is Map) r['coins'] = w['balance'];
+        } catch (_) {}
+      }
       try {
         final cv = await _c.from('profiles').select('cover_url').eq('public_id', widget.publicId).maybeSingle();
         cover = cv?['cover_url'] as String?;
@@ -119,76 +128,204 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ]),
       );
 
+  Widget _ico(String asset, String label) => Expanded(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Image.asset(asset, height: 56, fit: BoxFit.contain),
+          const SizedBox(height: 4),
+          Text(label, style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Colors.white, fontWeight: FontWeight.w700)),
+        ]),
+      );
+
+  Widget _bigCard({required bool agency, required Widget badge}) => Expanded(
+        child: Container(
+          height: 74,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            gradient: agency
+                ? const LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, colors: [Color(0xFF2B4BE0), Color(0xFF1A2FA8)])
+                : const LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, colors: [Color(0xFF4A3410), Color(0xFF120C05)]),
+            border: Border.all(color: agency ? const Color(0xFF6E8BFF) : gold.withOpacity(.55), width: 1.2),
+            boxShadow: [BoxShadow(color: (agency ? const Color(0xFF2B4BE0) : gold).withOpacity(.35), blurRadius: 14)],
+          ),
+          child: Row(children: [
+            Text(agency ? 'الوكالة' : 'VIP',
+                style: TextStyle(
+                  fontFamily: 'Cairo',
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900,
+                  color: agency ? Colors.white : gold,
+                )),
+            const Spacer(),
+            SizedBox(width: 54, height: 54, child: badge),
+          ]),
+        ),
+      );
+
+  Widget _plainRow(String label) => Container(
+        margin: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+        decoration: BoxDecoration(color: const Color(0xFF1E1E22), borderRadius: BorderRadius.circular(16)),
+        child: Row(children: [
+          const Icon(Icons.chevron_right, color: Colors.white70, size: 22),
+          const Spacer(),
+          Text(label, style: const TextStyle(fontFamily: 'Cairo', fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white)),
+        ]),
+      );
+
   @override
   Widget build(BuildContext context) {
     final lv = ((p?['vip'] ?? 0) as num).toInt();
+    final coins = ((p?['coins'] ?? p?['gifts_in'] ?? 0) as num).toInt();
     return _rtl(Scaffold(
+      backgroundColor: const Color(0xFF0B0B0D),
       body: loading
           ? const Center(child: CircularProgressIndicator())
           : p == null
               ? const Center(child: Text('مش لاقيين الحساب'))
               : ListView(padding: EdgeInsets.zero, children: [
-                  Stack(clipBehavior: Clip.none, children: [
-                    Container(
-                      height: 210,
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF7A5314), Color(0xFF2A1A0A), bg]),
-                        image: (cover != null && cover!.isNotEmpty) ? DecorationImage(image: NetworkImage(cover!), fit: BoxFit.cover, colorFilter: ColorFilter.mode(Colors.black.withOpacity(.25), BlendMode.darken)) : null,
-                      ),
-                    ),
-                    if (mine)
-                      Positioned(
-                        left: 10,
-                        top: 40,
-                        child: GestureDetector(
-                          onTap: _pickCover,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                            decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(16), border: Border.all(color: gold)),
-                            child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.photo_camera, color: gold, size: 16), SizedBox(width: 4), Text('غلاف', style: TextStyle(color: gold, fontSize: 12))]),
+                  SafeArea(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
+                      child: Row(children: [
+                        const Spacer(),
+                        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                          Row(mainAxisSize: MainAxisSize.min, children: [
+                            Text('${p!['name']}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white)),
+                            const SizedBox(width: 4),
+                            const Icon(Icons.verified, color: Color(0xFF2196F3), size: 17),
+                            const SizedBox(width: 6),
+                            Image.asset('assets/profile/agency.png', height: 18, fit: BoxFit.contain),
+                          ]),
+                          const SizedBox(height: 4),
+                          Text('ID: ${(p!['public_id'] as num).toInt()}',
+                              style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w700)),
+                          const SizedBox(height: 6),
+                          Row(mainAxisSize: MainAxisSize.min, children: [
+                            Image.asset('assets/profile/vip.png', height: 20, fit: BoxFit.contain),
+                            const SizedBox(width: 6),
+                            Image.asset('assets/profile/medal.png', height: 20, fit: BoxFit.contain),
+                          ]),
+                        ]),
+                        const SizedBox(width: 10),
+                        SizedBox(
+                          width: 108,
+                          height: 108,
+                          child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+                          Container(
+                            width: 74,
+                            height: 74,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(color: const Color(0xFF6B6B6B), width: 2),
+                              color: const Color(0xFF1E1E22),
+                              image: (p!['avatar'] != null && '${p!['avatar']}'.isNotEmpty)
+                                  ? DecorationImage(image: NetworkImage('${p!['avatar']}'), fit: BoxFit.cover)
+                                  : null,
+                            ),
+                            child: (p!['avatar'] == null || '${p!['avatar']}'.isEmpty)
+                                ? const Icon(Icons.person, size: 40, color: Colors.white24)
+                                : null,
                           ),
+                          Positioned(
+                            left: -4,
+                            bottom: -4,
+                            child: GestureDetector(
+                              onTap: mine ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfileEditScreen())) : null,
+                              child: Container(
+                                width: 26,
+                                height: 26,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF141416),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: Colors.white, width: 1.6),
+                                ),
+                                child: const Icon(Icons.edit, size: 14, color: Colors.white),
+                              ),
+                            ),
+                          ),
+                          if (mine)
+                            Positioned.fill(
+                              child: IgnorePointer(
+                                child: ValueListenableBuilder<String>(
+                                  valueListenable: myFrame,
+                                  builder: (_, fid, __) {
+                                    final a = frameAsset(fid);
+                                    return a.isEmpty ? const SizedBox.shrink() : Image.asset(a, fit: BoxFit.contain);
+                                  },
+                                ),
+                              ),
+                            ),
+                          ]),
                         ),
-                      ),
-                    SafeArea(child: IconButton(icon: const Icon(Icons.arrow_forward, color: gold), onPressed: () => Navigator.pop(context))),
-                    Positioned(
-                      bottom: -40,
-                      right: 0,
-                      left: 0,
-                      child: Center(child: VipAvatar(name: '${p!['name']}', url: p!['avatar'] as String?, level: lv, size: 140)),
+                        IconButton(icon: const Icon(Icons.chevron_right, color: Colors.white, size: 28), onPressed: () => Navigator.pop(context)),
+                      ]),
                     ),
-                  ]),
-                  const SizedBox(height: 56),
-                  Center(child: Row(mainAxisSize: MainAxisSize.min, children: [Text('${p!['name']}', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)), RoleBadge(widget.publicId, size: 12, skipLegend: true)])),
-                  const SizedBox(height: 8),
-                  Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: BadgeChips(widget.publicId, size: 11)),
-                  const SizedBox(height: 6),
-                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    IdChip((p!['public_id'] as num).toInt(), vip: ((p!['vip'] ?? 0) as num).toInt()),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                      decoration: BoxDecoration(color: rankColor(lv).withOpacity(.2), borderRadius: BorderRadius.circular(12), border: Border.all(color: rankColor(lv))),
-                      child: Text(lv > 0 ? 'VIP$lv · ${rankName(lv)}' : rankName(lv), style: TextStyle(color: rankColor(lv), fontSize: 12, fontWeight: FontWeight.bold)),
-                    ),
-                  ]),
-                  const SizedBox(height: 18),
-                  Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 16),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(18), border: Border.all(color: gold.withOpacity(.3))),
+                  ),
+                  const SizedBox(height: 14),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
                     child: Row(children: [
-                      _stat('${p!['followers']}', 'متابعين'),
-                      _stat('${p!['following']}', 'بيتابع'),
-                      _stat('${((p!['gifts_in'] ?? 0) as num).toInt()}', 'هدايا (كوين)'),
+                      _stat('${p!['followers'] ?? 0}', 'المتابعون'),
+                      _stat('${p!['following'] ?? 0}', 'المتابعة'),
+                      _stat('${p!['visitors'] ?? 0}', 'الزوار'),
                     ]),
                   ),
-                  const SizedBox(height: 18),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 18),
-                    child: Text('🎁 جدار الهدايا', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 16),
+                  GestureDetector(
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RechargeScreen())),
+                    child: Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 16),
+                      height: 68,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(16),
+                        gradient: const LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, colors: [Color(0xFF2A2A2E), Color(0xFF17171A)]),
+                        border: Border.all(color: Colors.white12),
+                      ),
+                      child: Row(children: [
+                        Image.asset('assets/profile/coin.png', height: 40, fit: BoxFit.contain),
+                        const SizedBox(width: 8),
+                        Text('المحفظة', style: const TextStyle(fontFamily: 'Cairo', fontSize: 17, fontWeight: FontWeight.w800, color: Colors.white)),
+                        const Spacer(),
+                        Text('$coins', style: const TextStyle(fontFamily: 'Cairo', fontSize: 18, fontWeight: FontWeight.w900, color: Colors.white)),
+                        const SizedBox(width: 4),
+                        const Icon(Icons.chevron_right, color: Colors.white70, size: 22),
+                      ]),
+                    ),
                   ),
-                  const SizedBox(height: 10),
-                  _wall(),
+                  const SizedBox(height: 12),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(children: [
+                      _bigCard(agency: false, badge: Image.asset('assets/profile/vip.png', fit: BoxFit.contain)),
+                      const SizedBox(width: 10),
+                      _bigCard(agency: true, badge: Image.asset('assets/profile/agency.png', fit: BoxFit.contain)),
+                    ]),
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 16),
+                    padding: const EdgeInsets.fromLTRB(8, 16, 8, 12),
+                    decoration: BoxDecoration(color: const Color(0xFF1E1E22), borderRadius: BorderRadius.circular(18)),
+                    child: Column(children: [
+                      Row(children: [
+                        _ico('assets/profile/bag.png', 'الحقيبة'),
+                        _ico('assets/profile/medal.png', 'الأوسمة'),
+                        _ico('assets/profile/level.png', 'المستوى'),
+                        _ico('assets/profile/shop.png', 'المتجر'),
+                      ]),
+                      const SizedBox(height: 10),
+                      Row(children: [
+                        _ico('assets/profile/crown.png', 'النبيل'),
+                        const Spacer(),
+                        const Spacer(),
+                        const Spacer(),
+                      ]),
+                    ]),
+                  ),
+                  const SizedBox(height: 12),
+                  _plainRow('CP 💙'),
                   const SizedBox(height: 90),
                 ]),
       bottomNavigationBar: p == null || mine
@@ -304,19 +441,7 @@ class _NotifBellState extends State<NotifBell> {
         await Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
         _load();
       },
-      icon: Stack(clipBehavior: Clip.none, children: [
-        const Icon(Icons.notifications_none, color: gold),
-        if (unread > 0)
-          Positioned(
-            top: -4,
-            right: -4,
-            child: Container(
-              padding: const EdgeInsets.all(3),
-              decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
-              child: Text('$unread', style: const TextStyle(fontSize: 9, color: Colors.white)),
-            ),
-          ),
-      ]),
+      icon: const Icon(Icons.notifications_none, color: gold),
     );
   }
 }

@@ -33,6 +33,8 @@ import 'package:image_picker/image_picker.dart';
 import 'banners.dart';
 import 'framesbox.dart';
 import 'homecards.dart';
+import 'unread.dart';
+import 'userframe.dart';
 import 'members.dart';
 import 'marquee.dart';
 import 'room.dart';
@@ -73,6 +75,8 @@ Future<void> _loadCairo() async {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await _loadCairo();
+  await loadMyFrame();
+  if (demo && myFrame.value.isEmpty) myFrame.value = 'vip1';
   if (!demo) {
     await Supabase.initialize(url: supabaseUrl, anonKey: supabaseKey);
   }
@@ -447,6 +451,8 @@ class _HomeScreenState extends State<HomeScreen> {
   List<RoomItem> rooms = [];
   bool loading = true;
 
+  final UnreadWatcher unread = UnreadWatcher();
+
   Widget _navItem(int i, String art, String label) {
     final sel = tab == i;
     return Expanded(
@@ -455,7 +461,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
+            Stack(clipBehavior: Clip.none, children: [Container(
               width: 42,
               height: 42,
               decoration: BoxDecoration(
@@ -473,6 +479,26 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: artImage(kTabArt[art]!, size: 30, color: sel ? null : const Color(0xFF8C8C8C)),
               ),
             ),
+            if (art == 'chat')
+              Positioned(
+                left: 6,
+                top: 6,
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: unread,
+                  builder: (_, on, __) => on
+                      ? Container(
+                          width: 12,
+                          height: 12,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE53935),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: const Color(0xFF0A0A0A), width: 1.5),
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              ),
+            ]),
             const SizedBox(height: 3),
             Text(label,
                 style: TextStyle(
@@ -503,6 +529,12 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       );
 
+
+  @override
+  void dispose() {
+    unread.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -1102,7 +1134,6 @@ class _HomeScreenState extends State<HomeScreen> {
         actions: [
           if (tab == 4) IconButton(icon: const Icon(Icons.settings, color: gold), tooltip: 'الإعدادات', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()))),
           const NotifBell(),
-          const UpdateBell(),
         ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(48),

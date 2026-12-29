@@ -1,34 +1,38 @@
 import 'package:flutter/material.dart';
 
 import 'main.dart' show gold;
+import 'userframe.dart';
 
 /// صندوق الإطارات التجريبية: the art frames Mohamed sent, shown over an
 /// avatar so their transparent centre reads correctly.
 class FramesBoxScreen extends StatelessWidget {
   const FramesBoxScreen({super.key});
 
-  static const _frames = <List<String>>[
-    ['assets/frames/vip1.png', 'VIP 1'],
-    ['assets/frames/vip5.png', 'VIP 5'],
-    ['assets/frames/vip6.png', 'VIP 6'],
-    ['assets/frames/vip8.png', 'VIP 8'],
-    ['assets/frames/star.png', 'إطار النخبة'],
-  ];
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFF060504),
       appBar: AppBar(title: const Text('صندوق الإطارات التجريبية')),
-      body: GridView.count(
+      body: ValueListenableBuilder<String>(
+        valueListenable: myFrame,
+        builder: (context, selected, _) => GridView.count(
         crossAxisCount: 2,
         padding: const EdgeInsets.all(14),
         mainAxisSpacing: 14,
         crossAxisSpacing: 14,
         childAspectRatio: .86,
         children: [
-          for (final f in _frames)
-            Container(
+          for (final f in kFrames)
+            GestureDetector(
+              onTap: () async {
+                await saveMyFrame(f.id == selected ? '' : f.id);
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text(f.id == selected ? 'اتشال الإطار' : 'الإطار اتفعّل: ${f.label}'),
+                  ));
+                }
+              },
+              child: Container(
               decoration: BoxDecoration(
                 color: const Color(0xFF14100B),
                 borderRadius: BorderRadius.circular(18),
@@ -53,17 +57,29 @@ class FramesBoxScreen extends StatelessWidget {
                             child: const Icon(Icons.person, color: Color(0xFFE8B84A), size: 34),
                           ),
                         ),
-                        Image.asset(f[0], fit: BoxFit.contain),
+                        if (f.asset.isNotEmpty) Image.asset(f.asset, fit: BoxFit.contain),
+                        if (f.id == selected)
+                          Positioned(
+                            top: 0,
+                            left: 0,
+                            child: Container(
+                              padding: const EdgeInsets.all(3),
+                              decoration: const BoxDecoration(color: Color(0xFF0E9F5A), shape: BoxShape.circle),
+                              child: const Icon(Icons.check, size: 14, color: Colors.white),
+                            ),
+                          ),
                       ]),
                     ),
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(f[1],
+                Text(f.label,
                     style: const TextStyle(fontFamily: 'Cairo', color: Color(0xFFFFE9A8), fontWeight: FontWeight.w800, fontSize: 13)),
               ]),
+              ),
             ),
         ],
+      ),
       ),
     );
   }

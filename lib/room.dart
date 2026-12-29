@@ -30,6 +30,7 @@ import 'roomsettings.dart';
 import 'ranking.dart';
 import 'games.dart';
 import 'roomskin.dart';
+import 'userframe.dart';
 
 String fmtCoins(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ',');
 
@@ -2107,7 +2108,15 @@ class _RoomScreenState extends State<RoomScreen> {
       onTap: () => _seatMenu(s),
       child: Column(children: [
         Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
-          GoldAvatar(url: pr['avatar_url'] as String?, size: s.speaking ? 56 : 52, fallbackIcon: Icons.person),
+          ValueListenableBuilder<String>(
+            valueListenable: myFrame,
+            builder: (_, fid, __) => GoldAvatar(
+              url: pr['avatar_url'] as String?,
+              size: s.speaking ? 56 : 52,
+              fallbackIcon: Icons.person,
+              frame: s.isMe ? frameAsset(fid) : '',
+            ),
+          ),
           for (final f in _emojis)
             if ('${f['who']}' == s.id)
               Positioned(

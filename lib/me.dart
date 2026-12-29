@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'banners.dart' show BannerItem, loadBanners;
 import 'goldtheme.dart';
+import 'userframe.dart';
 import 'topnav.dart';
 import 'main.dart' show demo;
 
@@ -67,7 +68,10 @@ class MeHeader extends StatelessWidget {
       decoration: _rowDeco(glow: true),
       child: Column(children: [
         Row(children: [
-          GoldAvatar(url: avatar, size: 62, crown: true),
+          ValueListenableBuilder<String>(
+            valueListenable: myFrame,
+            builder: (_, fid, __) => GoldAvatar(url: avatar, size: 62, crown: true, frame: frameAsset(fid)),
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

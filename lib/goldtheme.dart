@@ -220,18 +220,24 @@ class GoldAvatar extends StatelessWidget {
   final double size;
   final bool crown;
   final IconData? fallbackIcon;
-  const GoldAvatar({super.key, this.url, this.size = 76, this.crown = false, this.fallbackIcon});
+  /// Asset of a VIP frame drawn around the circle (empty = no frame).
+  final String frame;
+  const GoldAvatar({super.key, this.url, this.size = 76, this.crown = false, this.fallbackIcon, this.frame = ''});
 
   @override
   Widget build(BuildContext context) {
-    final inner = size - 12;
+    // With a VIP frame on, the circle shrinks inside the frame so the ring's
+    // transparent centre sits exactly on the picture.
+    final bool framed = frame.isNotEmpty;
+    final double s = framed ? size * 0.60 : size;
+    final inner = s - 12;
     return SizedBox(
-      width: size + 10,
-      height: size + (crown ? 20 : 10),
+      width: framed ? size : size + 10,
+      height: framed ? size : size + (crown ? 20 : 10),
       child: Stack(alignment: Alignment.center, children: [
         Container(
-          width: size + 10,
-          height: size + 10,
+          width: s + 10,
+          height: s + 10,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             gradient: G.metalGrad,
@@ -242,8 +248,8 @@ class GoldAvatar extends StatelessWidget {
           ),
         ),
         Container(
-          width: size,
-          height: size,
+          width: s,
+          height: s,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: G.black,
@@ -261,6 +267,10 @@ class GoldAvatar extends StatelessWidget {
             ),
           ),
         ),
+        if (framed)
+          Positioned.fill(
+            child: IgnorePointer(child: Image.asset(frame, fit: BoxFit.contain)),
+          ),
         if (crown)
           Positioned(
             top: 0,
