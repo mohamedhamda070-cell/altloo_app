@@ -26,6 +26,7 @@ import 'announce.dart';
 import 'dm.dart';
 import 'social.dart';
 import 'tabicons.dart';
+import 'topnav.dart';
 import 'store.dart';
 import 'package:image_picker/image_picker.dart';
 import 'banners.dart';
@@ -963,6 +964,76 @@ class _HomeScreenState extends State<HomeScreen> {
         ]),
       );
 
+  void _topPick(String k) {
+    switch (k) {
+      case 'me':
+        setState(() => tab = 2);
+        break;
+      case 'pop':
+        setState(() => tab = 0);
+        break;
+      case 'events':
+        _soonPage('الفعاليات');
+        break;
+      case 'chest':
+        Navigator.push(context, MaterialPageRoute(builder: (_) => const StoreScreen()));
+        break;
+      case 'home':
+        _create();
+        break;
+      case 'search':
+        _searchRooms();
+        break;
+    }
+  }
+
+  void _searchRooms() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: card,
+      isScrollControlled: true,
+      builder: (ctx) {
+        var q = '';
+        return StatefulBuilder(builder: (ctx, setS) {
+          final list = rooms.where((r) => q.isEmpty || r.name.contains(q)).toList();
+          return Directionality(
+            textDirection: TextDirection.rtl,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(14, 14, 14, MediaQuery.of(ctx).viewInsets.bottom + 14),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                TextField(
+                  autofocus: true,
+                  onChanged: (v) => setS(() => q = v.trim()),
+                  style: const TextStyle(color: Colors.white),
+                  decoration: InputDecoration(
+                    hintText: 'ابحث عن غرفة بالاسم',
+                    prefixIcon: const Icon(Icons.search, color: gold),
+                    filled: true,
+                    fillColor: Colors.black38,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: gold.withOpacity(.4))),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                if (list.isEmpty)
+                  const Padding(padding: EdgeInsets.all(18), child: Text('مفيش غرفة بالاسم ده', style: TextStyle(color: Colors.white54))),
+                for (final r in list.take(8))
+                  ListTile(
+                    leading: const Icon(Icons.meeting_room, color: gold),
+                    title: Text(r.name, style: const TextStyle(color: Colors.white)),
+                    subtitle: Text('${r.seats} كرسي', style: const TextStyle(color: Colors.white38, fontSize: 11)),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      openRoom(context, r.id, r.name, r.seats);
+                    },
+                  ),
+              ]),
+            ),
+          );
+        });
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -975,6 +1046,10 @@ class _HomeScreenState extends State<HomeScreen> {
           const NotifBell(),
           const UpdateBell(),
         ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(48),
+          child: TopNav(selected: tab == 2 ? 'me' : 'pop', onPick: _topPick),
+        ),
       ),
       floatingActionButton: tab == 0
           ? GestureDetector(
