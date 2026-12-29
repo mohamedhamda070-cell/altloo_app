@@ -190,6 +190,7 @@ class Gate extends StatelessWidget {
     if (demo && demoPage == 'inbox') return const Scaffold(body: SafeArea(child: MessagesTab()));
     if (demo && demoPage == 'events') return const EventsPage();
     if (demo && demoPage == 'announceadmin') return const AnnounceAdminScreen();
+    if (demo && demoPage == 'banners') return const BannersScreen();
     if (demo && demoPage == 'vip') return const VipScreen();
     if (demo && demoPage == 'recharge') return const RechargeScreen();
     if (demo && demoPage == 'agents') return const AgentsScreen();

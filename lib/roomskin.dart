@@ -1,10 +1,92 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'goldtheme.dart';
+import 'main.dart' show demo;
 import 'throne.dart';
 
 /// New default room skin: two rows of five mics over a gold throne, a left
 /// rail (bonus banner, rocket, game) and the bottom action bar.
+/// Small room banner shown in the left rail. Reads the admin section
+/// «بانر صغير الغرفة» (flag room_small_banners) and falls back to our art.
+class RoomSmallBanner extends StatefulWidget {
+  final VoidCallback onTap;
+  const RoomSmallBanner({super.key, required this.onTap});
+  @override
+  State<RoomSmallBanner> createState() => _RoomSmallBannerState();
+}
+
+class _RoomSmallBannerState extends State<RoomSmallBanner> {
+  List<String> urls = [];
+  int i = 0;
+  Timer? t;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!demo) _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final v = await Supabase.instance.client.rpc('app_flag_get', params: {'p_key': 'room_small_banners'});
+      final s = v?.toString() ?? '';
+      if (s.isEmpty || s == 'null') return;
+      final raw = jsonDecode(s) as List;
+      final list = <String>[
+        for (final e in raw)
+          if (e is String) e else if (e is Map && (e['u'] ?? '') != '') '${e['u']}'
+      ];
+      if (!mounted || list.isEmpty) return;
+      setState(() => urls = list);
+      if (list.length > 1) {
+        t = Timer.periodic(const Duration(seconds: 4), (_) {
+          if (mounted) setState(() => i = (i + 1) % urls.length);
+        });
+      }
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    t?.cancel();
+    super.dispose();
+  }
+
+  Widget _art() => urls.isEmpty
+      ? Image.asset('assets/rail_bonus.png', width: 58, height: 56, fit: BoxFit.contain)
+      : ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: Image.network(urls[i], width: 58, height: 56, fit: BoxFit.cover,
+              errorBuilder: (c, e, s) => Image.asset('assets/rail_bonus.png', width: 58, height: 56, fit: BoxFit.contain)),
+        );
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: widget.onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          _art(),
+          if (urls.length > 1)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                for (var k = 0; k < urls.length && k < 5; k++)
+                  Container(
+                    width: 5,
+                    height: 5,
+                    margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: k == i ? Colors.white : Colors.white38),
+                  ),
+              ]),
+            ),
+        ]),
+      );
+}
+
 class RoomSkin extends StatelessWidget {
   final String title;
   final String sub;
@@ -43,6 +125,12 @@ class RoomSkin extends StatelessWidget {
         onTap: f,
         customBorder: const CircleBorder(),
         child: Padding(padding: const EdgeInsets.all(7), child: Icon(ic, color: color, size: 22)),
+      );
+
+  Widget _railImg(String path, double w, double h, VoidCallback f) => InkWell(
+        onTap: f,
+        borderRadius: BorderRadius.circular(12),
+        child: Image.asset(path, width: w, height: h, fit: BoxFit.contain),
       );
 
   Widget _railBtn(Widget child, VoidCallback f) => InkWell(
@@ -146,9 +234,16 @@ class RoomSkin extends StatelessWidget {
             top: 0,
             bottom: 0,
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              _railBtn(const Icon(Icons.card_giftcard, color: Color(0xFFFFD24A), size: 24), onBanner),
-              _railBtn(const Icon(Icons.rocket_launch, color: Color(0xFFBFE3FF), size: 24), onRocket),
-              _railBtn(const Icon(Icons.sports_esports, color: Color(0xFFFF9BD1), size: 24), onGame),
+              RoomSmallBanner(onTap: onBanner),
+              const SizedBox(height: 10),
+              _railImg('assets/rail_rocket.png', 32, 66, onRocket),
+              const SizedBox(height: 2),
+              GestureDetector(
+                onTap: onRocket,
+                child: Image.asset('assets/rail_bar.png', width: 52, height: 6, fit: BoxFit.fill),
+              ),
+              const SizedBox(height: 12),
+              _railImg('assets/rail_game.png', 60, 36, onGame),
             ]),
           ),
           if (panel != null) Positioned.fill(child: panel!),
@@ -199,16 +294,13 @@ class RoomSkin extends StatelessWidget {
             onTap: onGift,
             customBorder: const CircleBorder(),
             child: Container(
-              width: 56,
-              height: 56,
+              width: 58,
+              height: 58,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: const RadialGradient(colors: [Color(0xFF3A2A10), Color(0xFF0B0805)]),
-                border: Border.all(color: G.goldBright.withOpacity(.85), width: 1.6),
-                boxShadow: [BoxShadow(color: G.goldBright.withOpacity(.55), blurRadius: 18, spreadRadius: 1)],
+                boxShadow: [BoxShadow(color: G.goldBright.withOpacity(.45), blurRadius: 16, spreadRadius: 1)],
               ),
-              padding: const EdgeInsets.all(5),
-              child: Image.asset('assets/gift3d.png', fit: BoxFit.contain),
+              child: Image.asset('assets/gift_btn.png', fit: BoxFit.contain),
             ),
           ),
         ]),

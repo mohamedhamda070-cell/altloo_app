@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -117,6 +118,7 @@ class _BannersScreenState extends State<BannersScreen> {
   String msg = '';
   bool roomBanner = false;
   bool roomRocket = false;
+  List<String> smallBanners = [];
   bool flagBusy = false;
 
   @override
@@ -134,6 +136,18 @@ class _BannersScreenState extends State<BannersScreen> {
       if (mounted) setState(() => roomBanner = (f == '1' || f == 1 || f == true));
       final r = await Supabase.instance.client.rpc('app_flag_get', params: {'p_key': 'room_rocket'});
       if (mounted) setState(() => roomRocket = (r == '1' || r == 1 || r == true));
+    } catch (_) {}
+    try {
+      final v = await Supabase.instance.client.rpc('app_flag_get', params: {'p_key': 'room_small_banners'});
+      final str = v?.toString() ?? '';
+      if (str.isNotEmpty && str != 'null') {
+        final raw = jsonDecode(str) as List;
+        final list = <String>[
+          for (final e in raw)
+            if (e is String) e else if (e is Map && (e['u'] ?? '') != '') '${e['u']}'
+        ];
+        if (mounted) setState(() => smallBanners = list);
+      }
     } catch (_) {}
   }
 
@@ -159,6 +173,38 @@ class _BannersScreenState extends State<BannersScreen> {
       if (mounted) setState(() { roomBanner = !v; msg = 'الحفظ فشل'; });
     }
     if (mounted) setState(() => flagBusy = false);
+  }
+
+  Future<void> _saveSmall(List<String> list) async {
+    if (mounted) setState(() => smallBanners = list);
+    if (demo) return;
+    try {
+      await Supabase.instance.client.rpc('admin_flag_set',
+          params: {'p_key': 'room_small_banners', 'p_value': jsonEncode(list)});
+      if (mounted) setState(() => msg = 'بانر الغرفة الصغير اتحفظ');
+    } catch (_) {
+      if (mounted) setState(() => msg = 'الحفظ فشل');
+    }
+  }
+
+  Future<void> _addSmall() async {
+    final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 720, imageQuality: 85);
+    if (x == null) return;
+    if (mounted) setState(() => msg = 'بيرفع الصورة…');
+    try {
+      final bytes = await x.readAsBytes();
+      final path = 'small_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final st = Supabase.instance.client.storage.from('banners');
+      await st.uploadBinary(path, bytes, fileOptions: const FileOptions(contentType: 'image/jpeg'));
+      final url = st.getPublicUrl(path);
+      await _saveSmall([...smallBanners, url]);
+    } catch (_) {
+      if (mounted) setState(() => msg = 'الصورة ماترفعتش. جرب تاني.');
+    }
+  }
+
+  Future<void> _delSmall(String url) async {
+    await _saveSmall([for (final u in smallBanners) if (u != url) u]);
   }
 
   Future<void> _edit(BannerItem? b) async {
@@ -289,6 +335,33 @@ class _BannersScreenState extends State<BannersScreen> {
                   subtitle: Text(roomBanner ? 'ظاهر جوه الغرفة' : 'متشال من الغرفة'),
                   secondary: const Icon(Icons.view_carousel),
                 ),
+              ),
+              Card(
+                child: Column(children: [
+                  ListTile(
+                    leading: const Icon(Icons.wallpaper),
+                    title: const Text('بانر صغير الغرفة'),
+                    subtitle: Text(smallBanners.isEmpty
+                        ? 'مفيش بانر مخصص — الغرفة بتعرض الشكل الافتراضي'
+                        : '${smallBanners.length} بانر — بيظهروا في الرِيل الشمال جوه الغرفة'),
+                    trailing: IconButton(icon: const Icon(Icons.add_photo_alternate), onPressed: _addSmall),
+                  ),
+                  for (final u in smallBanners)
+                    ListTile(
+                      dense: true,
+                      leading: Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: gold.withOpacity(.4)),
+                          image: DecorationImage(image: NetworkImage(u), fit: BoxFit.cover),
+                        ),
+                      ),
+                      title: const Text('بانر صغير'),
+                      trailing: IconButton(icon: const Icon(Icons.delete_outline), onPressed: () => _delSmall(u)),
+                    ),
+                ]),
               ),
               Card(
                 child: SwitchListTile(
