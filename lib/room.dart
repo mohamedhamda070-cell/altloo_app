@@ -29,6 +29,7 @@ import 'vipframe.dart';
 import 'roomsettings.dart';
 import 'ranking.dart';
 import 'games.dart';
+import 'roomskin.dart';
 
 String fmtCoins(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ',');
 
@@ -147,6 +148,7 @@ class _RoomScreenState extends State<RoomScreen> {
 
   void _loadDemo() {
     _coins = 1000000;
+    if (_ownerPid == 0) _ownerPid = 6200925;
     _status = '';
     _micOn = true;
     _listeners = 14;
@@ -1371,180 +1373,83 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 
   @override
+  @override
   Widget build(BuildContext context) {
     final slots = widget.seats;
+    Widget tile(int i) {
+      final body = i < slots
+          ? (_dbLoaded || demo ? _slotW(i) : (i < _seats.length ? _seat(_seats[i]) : _empty(i + 1)))
+          : _empty(i + 1);
+      return Column(mainAxisSize: MainAxisSize.min, children: [
+        Text('No.$i',
+            style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFFFFE9A8))),
+        body,
+      ]);
+    }
+
     return Scaffold(
       resizeToAvoidBottomInset: true,
-      body: SmokeBackground(
-        child: Stack(children: [
-          Positioned(top: -80, left: -60, child: Container(width: 260, height: 260, decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [gold.withOpacity(.22), Colors.transparent])))),
-          Positioned(bottom: 120, right: -80, child: Container(width: 300, height: 300, decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [const Color(0xFFFF8A3D).withOpacity(.25), Colors.transparent])))),
-          SafeArea(
-            child: Column(children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
-                child: Row(children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(20),
-                      gradient: G.blueGrad,
-                      border: Border.all(color: G.gold.withOpacity(.9), width: 1),
-                    ),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      const Icon(Icons.people, size: 12, color: G.goldBright),
-                      const SizedBox(width: 4),
-                      Text('${_here.length}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white)),
-                    ]),
+      backgroundColor: const Color(0xFF060504),
+      body: Stack(children: [
+        Positioned(top: -80, left: -60, child: Container(width: 260, height: 260, decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [gold.withOpacity(.20), Colors.transparent])))),
+        Positioned(bottom: 120, right: -80, child: Container(width: 300, height: 300, decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [const Color(0xFFFF8A3D).withOpacity(.20), Colors.transparent])))),
+        SafeArea(
+          child: Column(children: [
+            if (_status.isNotEmpty)
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(12)),
+                child: Text(_status, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
+              ),
+            Expanded(
+              child: RoomSkin(
+                title: widget.name,
+                sub: 'ID: ${_ownerPid == 0 ? '—' : _ownerPid}',
+                trophy: _coins,
+                mics: [for (var i = 1; i <= 10; i++) tile(i)],
+                panel: _panel == null ? null : _panelBody(),
+                onPower: () => Navigator.pop(context),
+                onBack: () => Navigator.pop(context),
+                onSpeakerTop: () => _togglePanel('speaker'),
+                onSearch: () => _inviteSheet(1),
+                onBanner: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StoreScreen())),
+                onRocket: () => Navigator.push(context, MaterialPageRoute(builder: (_) => RocketScreen(roomId: widget.roomId, roomName: widget.name))),
+                onGame: () => showDialog(
+                  context: context,
+                  builder: (dlg) => AlertDialog(
+                    backgroundColor: const Color(0xFF1B1109),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: G.gold.withOpacity(.6))),
+                    title: const Text('قريبًا', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w900, color: Color(0xFFFFE9A8))),
+                    content: const Text('الألعاب جاية قريب', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Cairo', color: Colors.white70)),
+                    actionsAlignment: MainAxisAlignment.center,
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(dlg), child: const Text('تمام', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w800, color: Color(0xFFFFD24A)))),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(child: _hereStrip()),
-                ]),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-                child: Row(children: [
-                  _chip(Icons.headphones, '$_listeners'),
-                  const SizedBox(width: 6),
-                  _chip(Icons.monetization_on, fmtCoins(_coins)),
-                  if (_music.playing)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: InkWell(
-                        onTap: () => setState(() => _music.toggleLocalMute()),
-                        child: _chip(_music.localMuted ? Icons.music_off : Icons.music_note, _music.localMuted ? 'مكتوم' : _music.title),
-                      ),
-                    ),
-                  if (_host || _micOn || _canMusic)
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => hostMusicSheet(context, widget.roomId, _music.playing || (demo && Uri.base.queryParameters['music'] == '1'), host: _canMusic || demo, music: _music),
-                      icon: const Icon(Icons.library_music, color: gold, size: 22),
-                    ),
-                  const Spacer(),
-                  Flexible(child: Text(widget.name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: gold))),
-                  const SizedBox(width: 6),
-                  _followHeart(),
-                  if (_music.playing || (demo && Uri.base.queryParameters['music'] == '1')) ...[
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      tooltip: 'تصغير الغرفة',
-                      onPressed: () => minimizeRoom(context, widget.roomId, widget.name, () => _music.title),
-                      icon: const Icon(Icons.keyboard_arrow_down, color: gold, size: 28),
-                    ),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      tooltip: 'خروج',
-                      onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.exit_to_app, color: Colors.redAccent, size: 24),
-                    ),
-                  ] else
-                    IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_forward, color: gold)),
-                ]),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
-                child: _roomBanner(),
-              ),
-              if (_status.isNotEmpty)
-                Container(
-                  width: double.infinity,
-                  margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(color: Colors.black45, borderRadius: BorderRadius.circular(12)),
-                  child: Text(_status, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 13)),
                 ),
-              Expanded(
-                flex: 5,
-                child: GoldPanel(
-                  radius: 20,
-                  padding: const EdgeInsets.fromLTRB(6, 10, 6, 4),
-                  margin: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Column(children: [
-                  _hostCard(),
-                  Expanded(
-                    child: _panel == null
-                        ? GridView.count(
-                            crossAxisCount: 5,
-                            padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-                            mainAxisSpacing: 4,
-                            crossAxisSpacing: 2,
-                            childAspectRatio: 0.62,
-                            children: [for (var i = 1; i < slots; i++) _dbLoaded || demo ? _slotW(i) : (i < _seats.length ? _seat(_seats[i]) : _empty(i + 1))],
-                          )
-                        : _panelBody(),
-                  ),
-                  _stripRow(),
-                  ]),
-                ),
+                onGift: () => _togglePanel('gift'),
+                onTools: () => _togglePanel('tools'),
+                onDms: _openDms,
+                onEmoji: _emojiPicker,
+                onSpeaker: () => _togglePanel('speaker'),
+                chat: _chat,
+                onSend: () => _sendChat(),
               ),
-              if (_panel == null)
-              Expanded(
-                flex: 3,
-                child: GoldPanel(
-                  radius: 20,
-                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
-                  margin: const EdgeInsets.fromLTRB(10, 6, 10, 0),
-                  child: Column(children: [
-                    Row(children: [
-                      Container(width: 7, height: 7, decoration: const BoxDecoration(shape: BoxShape.circle, color: G.green, boxShadow: [BoxShadow(color: G.green, blurRadius: 6)])),
-                      const SizedBox(width: 5),
-                      Text('مباشر', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w700, color: G.green.withOpacity(.95))),
-                      const Spacer(),
-                      Text('دردشة الغرفة', style: G.title(14)),
-                    ]),
-                    Container(
-                      margin: const EdgeInsets.only(top: 6, bottom: 4),
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(color: gold.withOpacity(.10), borderRadius: BorderRadius.circular(8), border: Border.all(color: gold.withOpacity(.32))),
-                      child: const Text('📌 نتمنى لكم وقت ممتع • ممنوع الكلام في السياسة',
-                          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Color(0xFFFFE08A))),
-                    ),
-                    Expanded(child: ListView(
-                  reverse: true,
-                  padding: const EdgeInsets.fromLTRB(12, 2, 12, 0),
-                  children: [
-                    for (final e in _events.reversed.take(30)) _eventLine(e),
-                  ],
-                    )),
-                  ]),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
-                child: Row(children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _chat,
-                      focusNode: _chatNode,
-                      onSubmitted: (_) => _sendChat(),
-                      textInputAction: TextInputAction.send,
-                      decoration: InputDecoration(
-                        hintText: 'اكتب رسالة...',
-                        filled: true,
-                        fillColor: Colors.black45,
-                        isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
-                        suffixIcon: IconButton(onPressed: _sendChat, icon: const Icon(Icons.send, color: gold, size: 20)),
-                      ),
-                    ),
-                  ),
-                ]),
-              ),
-            ]),
-          ),
-          // gift flyers over everything
-          for (final f in _entries) (Map.from((f['e'] as Map)['payload'] ?? {}))['fx'] != null ? FxEntrance(key: ValueKey('e${f['k']}'), e: f['e'] as Map) : _Entrance(key: ValueKey('e${f['k']}'), e: f['e'] as Map),
-          for (final f in _custom) CustomGiftFx(key: ValueKey('c${f['k']}'), giftId: f['g'] as String),
-          for (final f in _flyers) _GiftFlyer(key: ValueKey(f['k']), e: f['e'] as Map),
-          for (final b in _luckyBadges) LuckyBadgeSpread(key: ValueKey('lb$b')),
-          if (_banner != null) _GoldBanner(key: ValueKey('b${_banner!['k']}'), e: _banner!['e'] as Map),
-          if (_rocketFx) RocketFlight(level: _rkLevel, onDone: () => setState(() => _rocketFx = false)),
-        ]),
-      ),
+            ),
+          ]),
+        ),
+        for (final f in _entries) (Map.from((f['e'] as Map)['payload'] ?? {}))['fx'] != null ? FxEntrance(key: ValueKey('e${f['k']}'), e: f['e'] as Map) : _Entrance(key: ValueKey('e${f['k']}'), e: f['e'] as Map),
+        for (final f in _custom) CustomGiftFx(key: ValueKey('c${f['k']}'), giftId: f['g'] as String),
+        for (final f in _flyers) _GiftFlyer(key: ValueKey(f['k']), e: f['e'] as Map),
+        for (final b in _luckyBadges) LuckyBadgeSpread(key: ValueKey('lb$b')),
+        if (_banner != null) _GoldBanner(key: ValueKey('b${_banner!['k']}'), e: _banner!['e'] as Map),
+        if (_rocketFx) RocketFlight(level: _rkLevel, onDone: () => setState(() => _rocketFx = false)),
+      ]),
     );
   }
+
 
 
 
