@@ -108,6 +108,7 @@ class _RoomScreenState extends State<RoomScreen> {
   final List<Map> _entries = [];
   final List<Map> _custom = [];
   Map? _banner;
+  Map? _marquee;
   List<BannerItem> _stripBanners = [];
   bool _roomBannerOn = false;
   bool _rocketOn = false;
@@ -182,7 +183,7 @@ class _RoomScreenState extends State<RoomScreen> {
     ]);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (Uri.base.queryParameters['fx'] == 'lucky') {
-        _fx({'id': 98, 'kind': 'gift', 'name': 'أحمد', 'payload': {'gift_id': 'ig_cola', 'gift_name': 'كولا V7', 'icon': 'img', 'qty': 1, 'to_name': 'سارة', 'total': 50, 'payout': 0, 'bonus': 10, 'mult': 3, 'to_id': 10021}});
+        _fx({'id': 98, 'kind': 'gift', 'name': 'أحمد', 'payload': {'gift_id': 'ig_cola', 'gift_name': 'كولا V7', 'icon': 'img', 'qty': 1, 'to_name': 'أحمد', 'total': 50, 'payout': 250000, 'bonus': 10, 'mult': 250, 'to_id': 10015}});
         return;
       }
       _fx({'id': 99, 'kind': 'gift', 'name': 'أحمد', 'payload': {'gift_name': 'تاج النخبة', 'icon': 'crown', 'qty': 3, 'to_name': 'سارة', 'total': 60000, 'payout': 0, 'mult': 0, 'to_id': 10021}});
@@ -454,11 +455,21 @@ class _RoomScreenState extends State<RoomScreen> {
       });
     }
     final key = _fxKey++;
+    final lucky = ((p['payout'] ?? 0) as num) > 0 && ((p['mult'] ?? 0) as num) >= 2;
     final big = ((p['total'] ?? 0) as num) >= 5000 || ((p['payout'] ?? 0) as num) > 0;
     setState(() {
       _flyers.add({'k': key, 'e': e});
-      if (big) _banner = {'k': key, 'e': e};
+      if (lucky) {
+        _marquee = {'k': key, 'e': e};
+      } else if (big) {
+        _banner = {'k': key, 'e': e};
+      }
     });
+    if (lucky) {
+      Timer(Duration(milliseconds: demo ? 600000 : 5400), () {
+        if (mounted && _marquee != null && _marquee!['k'] == key) setState(() => _marquee = null);
+      });
+    }
     Timer(const Duration(milliseconds: 3200), () {
       if (mounted) setState(() => _flyers.removeWhere((f) => f['k'] == key));
     });
@@ -1457,6 +1468,12 @@ class _RoomScreenState extends State<RoomScreen> {
         for (final f in _flyers) _GiftFlyer(key: ValueKey(f['k']), e: f['e'] as Map),
         for (final b in _luckyBadges) LuckyBadgeSpread(key: ValueKey('lb$b')),
         if (_banner != null) _GoldBanner(key: ValueKey('b${_banner!['k']}'), e: _banner!['e'] as Map),
+        if (_marquee != null)
+          _LuckyMarquee(
+            key: ValueKey('mq${_marquee!['k']}'),
+            e: _marquee!['e'] as Map,
+            prof: _prof['${((_marquee!['e'] as Map)['payload'] ?? {})['to_id']}'] ?? const {},
+          ),
         if (_rocketFx) RocketFlight(level: _rkLevel, onDone: () => setState(() => _rocketFx = false)),
       ]),
     );
@@ -2385,6 +2402,159 @@ class _GiftFlyer extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Lucky-gift marquee: slides across the top of the room when someone wins a
+/// luck gift. ×multiplier on the left, «محظوظ» + winner name + coins in the
+/// middle, avatar in a gold ring and a trophy on the right, crown on top.
+class _LuckyMarquee extends StatefulWidget {
+  final Map e;
+  final Map prof;
+  const _LuckyMarquee({super.key, required this.e, this.prof = const {}});
+  @override
+  State<_LuckyMarquee> createState() => _LuckyMarqueeState();
+}
+
+class _LuckyMarqueeState extends State<_LuckyMarquee> with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 5200))..forward();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Map.from(widget.e['payload'] ?? {});
+    final mult = ((p['mult'] ?? 0) as num).toInt();
+    final payout = ((p['payout'] ?? 0) as num).toInt();
+    final name = '${p['to_name'] ?? widget.e['name'] ?? ''}';
+    final avatar = widget.prof['avatar_url'] as String?;
+    final flag = '${p['flag'] ?? widget.prof['flag'] ?? ''}';
+    return Positioned(
+      top: 14,
+      left: 6,
+      right: 6,
+      child: IgnorePointer(
+        child: AnimatedBuilder(
+          animation: _c,
+          builder: (_, __) {
+            final t = _c.value;
+            double x = 0;
+            double op = 1;
+            if (t < .14) {
+              x = 1.25 * (1 - t / .14);
+              op = (t / .14).clamp(0.0, 1.0);
+            } else if (t > .86 && !demo) {
+              x = -1.25 * ((t - .86) / .14);
+              op = (1 - (t - .86) / .14).clamp(0.0, 1.0);
+            }
+            return Opacity(
+              opacity: op,
+              child: Transform.translate(offset: Offset(x * 430, 0), child: _bar(mult, payout, name, avatar, flag)),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _bar(int mult, int payout, String name, String? avatar, String flag) {
+    const deep = Color(0xFF4A2C05);
+    const light = Color(0xFFFFE9A8);
+    return Stack(clipBehavior: Clip.none, children: [
+      Container(
+        height: 62,
+        padding: const EdgeInsets.fromLTRB(10, 4, 10, 4),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(colors: [Color(0xFFB57A12), Color(0xFFFFD976), Color(0xFFFFF3CE), Color(0xFFC98F1E)]),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: light, width: 2),
+          boxShadow: [BoxShadow(color: gold.withOpacity(.75), blurRadius: 22, spreadRadius: 1)],
+        ),
+        child: Row(children: [
+          // right side: avatar in a gold ring
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: const Color(0xFFFFF6D0), width: 2),
+              boxShadow: [BoxShadow(color: gold.withOpacity(.8), blurRadius: 10)],
+              color: const Color(0xFF2A1B08),
+              image: avatar != null && avatar.isNotEmpty ? DecorationImage(image: NetworkImage(avatar), fit: BoxFit.cover) : null,
+            ),
+            alignment: Alignment.center,
+            child: avatar != null && avatar.isNotEmpty
+                ? null
+                : Text(name.isEmpty ? '?' : name.characters.first,
+                    style: const TextStyle(color: Color(0xFFFFE9A8), fontWeight: FontWeight.bold, fontSize: 20)),
+          ),
+          const SizedBox(width: 6),
+          // center: name + flag + coins
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Text('محظوظ',
+                      style: const TextStyle(fontFamily: 'Cairo', color: deep, fontWeight: FontWeight.w900, fontSize: 15)),
+                  if (flag.isNotEmpty) ...[
+                    const SizedBox(width: 4),
+                    Text(flag, style: const TextStyle(fontSize: 14)),
+                  ],
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontFamily: 'Cairo', color: deep, fontWeight: FontWeight.w900, fontSize: 15)),
+                  ),
+                ]),
+                Text('حصل على ${fmtCoins(payout)} ذهب',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontFamily: 'Cairo', color: Color(0xFF3A2200), fontWeight: FontWeight.w700, fontSize: 12)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          // left: multiplier
+          Text('×$mult',
+              style: const TextStyle(
+                fontFamily: 'Cairo',
+                fontSize: 26,
+                fontWeight: FontWeight.w900,
+                color: Color(0xFFFFF6D0),
+                shadows: [Shadow(color: Color(0xFF7A4A08), blurRadius: 4, offset: Offset(1, 2))],
+              )),
+          const SizedBox(width: 4),
+          const Icon(Icons.emoji_events, color: Color(0xFF7A4A08), size: 22),
+        ]),
+      ),
+      // crown on top of the strip
+      Positioned(
+        top: -14,
+        left: 0,
+        right: 0,
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFFFFF3CE), Color(0xFFD9AE45)]),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: light, width: 1.2),
+              boxShadow: [BoxShadow(color: gold.withOpacity(.7), blurRadius: 10)],
+            ),
+            child: const Text('👑', style: TextStyle(fontSize: 14)),
+          ),
+        ),
+      ),
+    ]);
   }
 }
 
