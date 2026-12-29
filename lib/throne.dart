@@ -4,14 +4,23 @@ import 'package:flutter/material.dart';
 
 import 'goldtheme.dart';
 
-/// Our own throne art: a gold crown, a tall tufted back, lion-head armrests
-/// and a padded seat, drawn with gradients so no third-party image is used.
+/// Our own throne art: a 3D rendered gold throne with black quilted leather
+/// (assets/throne.png). The painter below is only a fallback if the asset is
+/// missing.
 class Throne extends StatelessWidget {
   final double height;
   const Throne({super.key, this.height = 300});
   @override
-  Widget build(BuildContext context) =>
-      SizedBox(height: height, width: height * .72, child: CustomPaint(painter: _ThronePainter()));
+  Widget build(BuildContext context) => SizedBox(
+        height: height,
+        width: height * .74,
+        child: Image.asset(
+          'assets/throne.png',
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.medium,
+          errorBuilder: (c, e, st) => CustomPaint(painter: _ThronePainter()),
+        ),
+      );
 }
 
 class _ThronePainter extends CustomPainter {
