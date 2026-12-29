@@ -28,38 +28,75 @@ class TopNav extends StatelessWidget {
   final String selected;
   final void Function(String) onPick;
 
-  Widget _item(String key, {double h = 30, double glowW = 46}) {
+  static const Map<String, double> _aspect = {'chest': 1.1, 'home': 1.167, 'search': 1.0};
+
+  static const _labels = {'me': 'حسابي', 'pop': 'الشائع', 'events': 'الفعاليات'};
+
+  /// Gold-gradient word, drawn as text (the owner approved text instead of the
+  /// cropped image so «الفعاليات» reads complete).
+  Widget _word(String key) {
     final on = selected == key;
-    return InkWell(
-      onTap: () => onPick(key),
-      borderRadius: BorderRadius.circular(10),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          topArt(key, h: on ? h * 1.12 : h),
-          const SizedBox(height: 2),
-          Container(
-            width: glowW,
-            height: 2.5,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(colors: [
-                _goldTop.withOpacity(0),
-                _goldTop.withOpacity(on ? .95 : 0),
-                _goldTop.withOpacity(0),
-              ]),
-              boxShadow: on ? [BoxShadow(color: _goldTop.withOpacity(.85), blurRadius: 10, spreadRadius: 1)] : null,
-            ),
-          ),
-        ]),
+    final grad = LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: on
+          ? const [Color(0xFFFFF7D6), Color(0xFFFFD24A), Color(0xFFE09A16), Color(0xFFFFE79A)]
+          : const [Color(0xFFE8C97A), Color(0xFFC79A3E), Color(0xFF9A6C1E), Color(0xFFD9B266)],
+    );
+    return ShaderMask(
+      blendMode: BlendMode.srcIn,
+      shaderCallback: (r) => grad.createShader(r),
+      child: Text(
+        _labels[key] ?? '',
+        textDirection: TextDirection.rtl,
+        style: TextStyle(
+          fontFamily: 'Cairo',
+          fontSize: on ? 18.5 : 17,
+          fontWeight: FontWeight.w900,
+          height: 1.05,
+          letterSpacing: 0,
+          color: Colors.white,
+          shadows: on ? [Shadow(color: _goldTop.withOpacity(.85), blurRadius: 14)] : null,
+        ),
       ),
     );
   }
 
-  Widget _icon(String key) => InkWell(
+  Widget _cell(String key) {
+    final on = selected == key;
+    final isWord = _labels.containsKey(key);
+    final w = 30.0 * (_aspect[key] ?? 1.0);
+    return Flexible(
+      child: InkWell(
         onTap: () => onPick(key),
         borderRadius: BorderRadius.circular(10),
-        child: Padding(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 8), child: topArt(key, h: 27)),
-      );
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: isWord ? 4 : 3, vertical: 4),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              isWord ? _word(key) : topArt(key, h: on ? 32 : 30),
+              const SizedBox(height: 2),
+              Container(
+                width: isWord ? (on ? 52 : 40) : w * .7,
+                height: 2.5,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(colors: [
+                    _goldTop.withOpacity(0),
+                    _goldTop.withOpacity(on ? .95 : 0),
+                    _goldTop.withOpacity(0),
+                  ]),
+                  boxShadow: on
+                      ? [BoxShadow(color: _goldTop.withOpacity(.85), blurRadius: 10, spreadRadius: 1)]
+                      : null,
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -71,18 +108,19 @@ class TopNav extends StatelessWidget {
           color: const Color(0xFF0B0906),
           border: Border(bottom: BorderSide(color: _goldTop.withOpacity(.22), width: 1)),
         ),
-        child: Row(
-          children: [
-            const SizedBox(width: 8),
-            _item('me'),
-            _item('pop'),
-            _item('events'),
-            const Spacer(),
-            _icon('chest'),
-            _icon('home'),
-            _icon('search'),
-            const SizedBox(width: 8),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              _cell('me'),
+              _cell('pop'),
+              _cell('events'),
+              _cell('chest'),
+              _cell('home'),
+              _cell('search'),
+            ],
+          ),
         ),
       ),
     );
