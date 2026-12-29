@@ -32,6 +32,7 @@ import 'store.dart';
 import 'package:image_picker/image_picker.dart';
 import 'banners.dart';
 import 'framesbox.dart';
+import 'homecards.dart';
 import 'members.dart';
 import 'marquee.dart';
 import 'room.dart';
@@ -193,6 +194,10 @@ class Gate extends StatelessWidget {
     if (demo && demoPage == 'announceadmin') return const AnnounceAdminScreen();
     if (demo && demoPage == 'banners') return const BannersScreen();
     if (demo && demoPage == 'frames') return const FramesBoxScreen();
+    if (demo && demoPage == 'homecards') return const HomeCardsAdmin();
+    if (demo && demoPage == 'homecardsview') {
+      return const Scaffold(body: SafeArea(child: SingleChildScrollView(child: HomeCardsStrip())));
+    }
     if (demo && demoPage == 'vip') return const VipScreen();
     if (demo && demoPage == 'recharge') return const RechargeScreen();
     if (demo && demoPage == 'agents') return const AgentsScreen();
@@ -961,6 +966,7 @@ class _HomeScreenState extends State<HomeScreen> {
             _row(Icons.tag, 'الأرقام المميزة (إضافة وطلبات)', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PrettyAdminScreen()))),
             _row(Icons.image, 'البانرات', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BannersScreen()))),
             _row(Icons.filter_frames, 'صندوق الإطارات التجريبية', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FramesBoxScreen()))),
+            _row(Icons.dashboard_customize, 'بطاقات الرئيسية', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HomeCardsAdmin()))),
             _row(Icons.info_outline, 'عن التطبيق', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutScreen()))),
           ],
           _row(Icons.logout, 'تسجيل خروج', () { if (!demo) Supabase.instance.client.auth.signOut(); }, tint: const Color(0xFFFF8A8A)),
@@ -979,6 +985,7 @@ class _HomeScreenState extends State<HomeScreen> {
         onRefresh: _load,
         child: ListView(padding: const EdgeInsets.all(16), children: [
           _banner(),
+          const HomeCardsStrip(),
           const RankingCards(),
           Row(children: [
             if (isOwner || demo) Container(
