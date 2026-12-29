@@ -21,15 +21,29 @@ const _emoji = {
 
 String giftEmoji(String icon) => _emoji[icon] ?? '🎁';
 
+// Tabs, in Mohamed's order: هدية / الحفظ / الدولة / مخصص / CP
 const _cats = {
-  'hot': 'الأكثر طلب',
-  'lucky': 'الحظ',
-  'special': 'مميزة',
-  'duo': 'ثنائية',
-  'premium': 'فخمة',
-  'flags': 'أعلام',
-  'custom': 'هدية مخصصة',
+  'gift': 'هدية',
+  'keep': 'الحفظ',
+  'flags': 'الدولة',
+  'custom': 'مخصص',
+  'cp': 'CP',
 };
+
+// Every old server category maps into one of the five tabs, so nothing is
+// dropped: general gifts -> هدية, premium -> الحفظ, flags -> الدولة,
+// custom -> مخصص, duo (couple gifts) -> CP.
+const _catOf = {
+  'hot': 'gift',
+  'lucky': 'gift',
+  'special': 'gift',
+  'premium': 'keep',
+  'flags': 'flags',
+  'custom': 'custom',
+  'duo': 'cp',
+};
+
+String catKey(String c) => _catOf[c] ?? (c == 'cp' || c == 'keep' || c == 'gift' ? c : 'gift');
 
 class Gift {
   final String id, name, category, icon;
@@ -59,7 +73,7 @@ class GiftSheet extends StatefulWidget {
 
 class _GiftSheetState extends State<GiftSheet> {
   List<Gift> gifts = [];
-  String cat = Uri.base.queryParameters['cat'] ?? 'hot';
+  String cat = Uri.base.queryParameters['cat'] ?? 'gift';
   Gift? sel;
   int qty = 1;
   late int coins = widget.coins;
@@ -315,7 +329,8 @@ class _GiftSheetState extends State<GiftSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final list = demo ? gifts : gifts.where((g) => g.category == cat).toList();
+    final soon = cat == 'custom';
+    final list = soon ? <Gift>[] : gifts.where((g) => catKey(g.category) == cat).toList();
     final h = MediaQuery.of(context).size.height * 0.75;
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -360,7 +375,19 @@ class _GiftSheetState extends State<GiftSheet> {
               ]),
             ),
             Expanded(
-              child: list.isEmpty
+              child: soon
+                  ? Center(
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Icon(Icons.card_giftcard, size: 84, color: gold.withOpacity(.85)),
+                        const SizedBox(height: 12),
+                        const Text('قريبًا',
+                            style: TextStyle(color: Color(0xFFFFE9A8), fontSize: 26, fontWeight: FontWeight.w900)),
+                        const SizedBox(height: 6),
+                        const Text('الهدايا المخصصة جاية قريب',
+                            style: TextStyle(color: Colors.white70, fontSize: 14)),
+                      ]),
+                    )
+                  : list.isEmpty
                   ? Center(child: Text(msg.isEmpty ? '...' : msg, style: const TextStyle(color: Colors.white54)))
                   : GridView.count(
                       crossAxisCount: 4,
@@ -391,6 +418,7 @@ class _GiftSheetState extends State<GiftSheet> {
                     ),
             ),
             if (msg.isNotEmpty && list.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(msg, style: const TextStyle(fontSize: 15, color: gold))),
+            if (!soon)
             SizedBox(
               height: 44,
               child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
@@ -464,6 +492,7 @@ class _GiftSheetState extends State<GiftSheet> {
                   const Center(child: Text('مفيش حد في الغرفة', style: TextStyle(color: Colors.white54))),
               ]),
             ),
+            if (!soon)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
               child: Row(children: [
