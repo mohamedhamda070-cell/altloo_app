@@ -26,6 +26,7 @@ import 'announce.dart';
 import 'dm.dart';
 import 'social.dart';
 import 'tabicons.dart';
+import 'me.dart';
 import 'topnav.dart';
 import 'store.dart';
 import 'package:image_picker/image_picker.dart';
@@ -187,6 +188,7 @@ class Gate extends StatelessWidget {
     if (demo && demoPage == 'dailycoins') return const DailyCoinsScreen();
     if (demo && demoPage == 'badges') return const BadgeDemoPage();
     if (demo && demoPage == 'inbox') return const Scaffold(body: SafeArea(child: MessagesTab()));
+    if (demo && demoPage == 'events') return const EventsPage();
     if (demo && demoPage == 'announceadmin') return const AnnounceAdminScreen();
     if (demo && demoPage == 'vip') return const VipScreen();
     if (demo && demoPage == 'recharge') return const RechargeScreen();
@@ -800,7 +802,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _account() => SmokeBackground(
         child: ListView(padding: const EdgeInsets.fromLTRB(14, 12, 14, 26), children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          MeHeader(name: name, publicId: publicId ?? 0, avatar: avatar, coins: coins ?? 0),
+          const SizedBox(height: 12),
+          MeRooms(
+            publicId: publicId ?? 0,
+            onOpen: (id, nm, st) => openRoom(context, id, nm, st),
+          ),
+          const SizedBox(height: 18),
+          if (false) Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             _roundIcon(Icons.ios_share, () {
               Clipboard.setData(ClipboardData(text: '$publicId'));
               ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم نسخ الـ ID')));
@@ -833,8 +842,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ]),
           ]),
-          const SizedBox(height: 18),
-          StatTriple(aValue: '$visitors', aLabel: 'الزوار', bValue: '$following', bLabel: 'المتابعة', cValue: '$followers', cLabel: 'المتابعون'),
           const SizedBox(height: 16),
           GoldPanel(
             radius: 20,
@@ -973,7 +980,7 @@ class _HomeScreenState extends State<HomeScreen> {
         setState(() => tab = 0);
         break;
       case 'events':
-        _soonPage('الفعاليات');
+        Navigator.push(context, MaterialPageRoute(builder: (_) => EventsPage(onNav: _fromEvents)));
         break;
       case 'chest':
         Navigator.push(context, MaterialPageRoute(builder: (_) => const StoreScreen()));
@@ -985,6 +992,13 @@ class _HomeScreenState extends State<HomeScreen> {
         _searchRooms();
         break;
     }
+  }
+
+  void _fromEvents(String k) {
+    Navigator.pop(context);
+    Future.delayed(const Duration(milliseconds: 220), () {
+      if (mounted) _topPick(k);
+    });
   }
 
   void _searchRooms() {
