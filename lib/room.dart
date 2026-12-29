@@ -2464,98 +2464,184 @@ class _LuckyMarqueeState extends State<_LuckyMarquee> with SingleTickerProviderS
 
   Widget _bar(int mult, int payout, String name, String? avatar, String flag) {
     const deep = Color(0xFF4A2C05);
-    const light = Color(0xFFFFE9A8);
-    return Stack(clipBehavior: Clip.none, children: [
-      Container(
-        height: 62,
-        padding: const EdgeInsets.fromLTRB(10, 4, 10, 4),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [Color(0xFFB57A12), Color(0xFFFFD976), Color(0xFFFFF3CE), Color(0xFFC98F1E)]),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: light, width: 2),
-          boxShadow: [BoxShadow(color: gold.withOpacity(.75), blurRadius: 22, spreadRadius: 1)],
-        ),
-        child: Row(children: [
-          // right side: avatar in a gold ring
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFFFFF6D0), width: 2),
-              boxShadow: [BoxShadow(color: gold.withOpacity(.8), blurRadius: 10)],
-              color: const Color(0xFF2A1B08),
-              image: avatar != null && avatar.isNotEmpty ? DecorationImage(image: NetworkImage(avatar), fit: BoxFit.cover) : null,
-            ),
-            alignment: Alignment.center,
-            child: avatar != null && avatar.isNotEmpty
-                ? null
-                : Text(name.isEmpty ? '?' : name.characters.first,
-                    style: const TextStyle(color: Color(0xFFFFE9A8), fontWeight: FontWeight.bold, fontSize: 20)),
-          ),
-          const SizedBox(width: 6),
-          // center: name + flag + coins
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Text('محظوظ',
-                      style: const TextStyle(fontFamily: 'Cairo', color: deep, fontWeight: FontWeight.w900, fontSize: 15)),
-                  if (flag.isNotEmpty) ...[
-                    const SizedBox(width: 4),
-                    Text(flag, style: const TextStyle(fontSize: 14)),
-                  ],
-                  const SizedBox(width: 4),
-                  Flexible(
-                    child: Text(name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontFamily: 'Cairo', color: deep, fontWeight: FontWeight.w900, fontSize: 15)),
-                  ),
-                ]),
-                Text('حصل على ${fmtCoins(payout)} ذهب',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontFamily: 'Cairo', color: Color(0xFF3A2200), fontWeight: FontWeight.w700, fontSize: 12)),
-              ],
-            ),
-          ),
-          const SizedBox(width: 6),
-          // left: multiplier
-          Text('×$mult',
-              style: const TextStyle(
-                fontFamily: 'Cairo',
-                fontSize: 26,
-                fontWeight: FontWeight.w900,
-                color: Color(0xFFFFF6D0),
-                shadows: [Shadow(color: Color(0xFF7A4A08), blurRadius: 4, offset: Offset(1, 2))],
-              )),
-          const SizedBox(width: 4),
-          const Icon(Icons.emoji_events, color: Color(0xFF7A4A08), size: 22),
-        ]),
-      ),
-      // crown on top of the strip
-      Positioned(
-        top: -14,
-        left: 0,
-        right: 0,
-        child: Center(
+    const light = Color(0xFFFFF6D0);
+    return SizedBox(
+      height: 86,
+      child: Stack(clipBehavior: Clip.none, children: [
+        // wings on both ends
+        Positioned(right: -6, top: 14, child: Transform.flip(flipX: false, child: const SizedBox(width: 54, height: 64, child: CustomPaint(painter: _WingPainter())))),
+        Positioned(left: -6, top: 14, child: Transform.flip(flipX: true, child: const SizedBox(width: 54, height: 64, child: CustomPaint(painter: _WingPainter())))),
+        // beveled gold bar
+        Positioned(
+          left: 26,
+          right: 26,
+          top: 12,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+            height: 62,
+            padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFFFFF3CE), Color(0xFFD9AE45)]),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: light, width: 1.2),
-              boxShadow: [BoxShadow(color: gold.withOpacity(.7), blurRadius: 10)],
+              gradient: const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFFFFE9A8), Color(0xFFFFD976), Color(0xFFB57A12), Color(0xFF7A4A08)],
+                stops: [0, .28, .72, 1],
+              ),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: const Color(0xFF6B4710), width: 3),
+              boxShadow: [BoxShadow(color: gold.withOpacity(.85), blurRadius: 24, spreadRadius: 2)],
             ),
-            child: const Text('👑', style: TextStyle(fontSize: 14)),
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: light.withOpacity(.95), width: 1.4),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Row(children: [
+                // right: avatar in a gold ring
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: light, width: 2.4),
+                    boxShadow: [BoxShadow(color: gold.withOpacity(.9), blurRadius: 12)],
+                    color: const Color(0xFF2A1B08),
+                    image: avatar != null && avatar.isNotEmpty ? DecorationImage(image: NetworkImage(avatar), fit: BoxFit.cover) : null,
+                  ),
+                  alignment: Alignment.center,
+                  child: avatar != null && avatar.isNotEmpty
+                      ? null
+                      : Text(name.isEmpty ? '?' : name.characters.first,
+                          style: const TextStyle(color: Color(0xFFFFE9A8), fontWeight: FontWeight.bold, fontSize: 20)),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        Text('محظوظ',
+                            style: const TextStyle(fontFamily: 'Cairo', color: deep, fontWeight: FontWeight.w900, fontSize: 15)),
+                        if (flag.isNotEmpty) ...[
+                          const SizedBox(width: 4),
+                          Text(flag, style: const TextStyle(fontSize: 14)),
+                        ],
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontFamily: 'Cairo', color: deep, fontWeight: FontWeight.w900, fontSize: 15)),
+                        ),
+                      ]),
+                      Text('حصل على ${fmtCoins(payout)} ذهب',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontFamily: 'Cairo', color: Color(0xFF3A2200), fontWeight: FontWeight.w700, fontSize: 12)),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 4),
+                // left: multiplier + trophy
+                Text('×$mult',
+                    style: const TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 27,
+                      fontWeight: FontWeight.w900,
+                      color: light,
+                      shadows: [Shadow(color: Color(0xFF5A3405), blurRadius: 6, offset: Offset(1, 2))],
+                    )),
+                const SizedBox(width: 2),
+                const Icon(Icons.emoji_events, color: Color(0xFF6B4710), size: 24),
+              ]),
+            ),
           ),
         ),
-      ),
-    ]);
+        // crown sitting on top of the bar
+        Positioned(
+          top: -2,
+          left: 0,
+          right: 0,
+          child: Center(
+            child: SizedBox(width: 46, height: 26, child: CustomPaint(painter: _CrownPainter())),
+          ),
+        ),
+      ]),
+    );
   }
+}
+
+/// Small gold crown for the lucky marquee.
+class _CrownPainter extends CustomPainter {
+  const _CrownPainter();
+  @override
+  void paint(Canvas canvas, Size s) {
+    final w = s.width, h = s.height;
+    final g = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color(0xFFFFF6D0), Color(0xFFFFD35B), Color(0xFF9A6A12)],
+      ).createShader(Rect.fromLTWH(0, 0, w, h));
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2
+      ..color = const Color(0xFFFFF6D0).withOpacity(.9);
+    final crown = Path()
+      ..moveTo(w * .08, h * .82)
+      ..lineTo(w * .16, h * .22)
+      ..lineTo(w * .33, h * .52)
+      ..lineTo(w * .5, h * .1)
+      ..lineTo(w * .67, h * .52)
+      ..lineTo(w * .84, h * .22)
+      ..lineTo(w * .92, h * .82)
+      ..close();
+    canvas.drawPath(crown, g);
+    canvas.drawPath(crown, line);
+    canvas.drawCircle(Offset(w * .5, h * .32), w * .045, Paint()..color = const Color(0xFFFFF6D0));
+    canvas.drawCircle(Offset(w * .16, h * .3), w * .035, Paint()..color = const Color(0xFFFFF6D0));
+    canvas.drawCircle(Offset(w * .84, h * .3), w * .035, Paint()..color = const Color(0xFFFFF6D0));
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Fan of gold feathers: one wing of the lucky marquee.
+class _WingPainter extends CustomPainter {
+  const _WingPainter();
+  @override
+  void paint(Canvas canvas, Size s) {
+    final w = s.width, h = s.height;
+    final base = Offset(w * .96, h * .5);
+    final gold = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.centerRight,
+        end: Alignment.centerLeft,
+        colors: [Color(0xFFFFF6D0), Color(0xFFFFC93C), Color(0xFF8A5A0C)],
+      ).createShader(Rect.fromLTWH(0, 0, w, h));
+    final edge = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = .8
+      ..color = const Color(0xFFFFF6D0).withOpacity(.7);
+    for (var i = 0; i < 5; i++) {
+      final f = i / 4;
+      final len = w * (0.98 - f * 0.42);
+      final ang = -0.85 + f * 0.42; // fan from up to down
+      final tip = base + Offset(-len * math.cos(ang), len * math.sin(ang));
+      final ctrl = base + Offset(-len * .55 * math.cos(ang), len * .55 * math.sin(ang) - h * .06);
+      final path = Path()
+        ..moveTo(base.dx, base.dy - h * .07)
+        ..quadraticBezierTo(ctrl.dx, ctrl.dy - h * .09, tip.dx, tip.dy)
+        ..quadraticBezierTo(ctrl.dx, ctrl.dy + h * .05, base.dx, base.dy + h * .07)
+        ..close();
+      canvas.drawPath(path, gold);
+      canvas.drawPath(path, edge);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 /// Big gold banner that slides in from the top for large gifts and lucky wins.
