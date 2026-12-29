@@ -76,6 +76,11 @@ flutter:
     - assets/fx/
     - assets/throne.png
     - assets/gift3d.png
+    - assets/rail_bonus.png
+    - assets/rail_rocket.png
+    - assets/rail_bar.png
+    - assets/rail_game.png
+    - assets/gift_btn.png
 
   # To add assets to your application, add an assets section, like this:
   # assets:
