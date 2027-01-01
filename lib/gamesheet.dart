@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'ludo.dart';
+import 'jacaro.dart';
+import 'domino.dart';
 import 'uno.dart';
 
 const _goldHi = Color(0xFFFFE9A8);
@@ -16,8 +18,8 @@ class GamesSheet extends StatelessWidget {
   static const _games = <List<String>>[
     ['ludo', 'لودو', '٤ لاعبين · أونلاين في الغرفة أو مع الروبوت'],
     ['uno', 'أونو', '٢ لـ ٤ لاعبين · مع الروبوت'],
-    ['jacaro', 'جاكارو', '٤ لاعبين · قريب'],
-    ['domino', 'دومينو', '٢ أو ٤ لاعبين · قريب'],
+    ['jacaro', 'جاكارو', '٤ لاعبين · مع الروبوت'],
+    ['domino', 'دومينو', 'لاعبين · مع الروبوت'],
     ['backgammon', 'طاولة', 'لاعبين · قريب'],
     ['chess', 'شطرنج', 'لاعبين · قريب'],
   ];
@@ -30,6 +32,10 @@ class GamesSheet extends StatelessWidget {
         page = LudoScreen(roomId: roomId);
       case 'uno':
         page = UnoScreen(roomId: roomId);
+      case 'jacaro':
+        page = JacaroScreen(roomId: roomId);
+      case 'domino':
+        page = DominoScreen(roomId: roomId);
       default:
         page = _ComingSoon(title: _games.firstWhere((g) => g[0] == id)[1]);
     }
