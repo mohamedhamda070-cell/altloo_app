@@ -97,14 +97,19 @@ class GamesSheet extends StatelessWidget {
                     ),
                     child: Row(children: [
                       Container(
-                        width: 40,
-                        height: 40,
+                        width: 42,
+                        height: 42,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          gradient: const LinearGradient(colors: [Color(0xFFFFF3C4), Color(0xFFC98F22)]),
-                          boxShadow: [BoxShadow(color: gold.withOpacity(.5), blurRadius: 10)],
+                          color: const Color(0xFF0B0703),
+                          border: Border.all(color: gold.withOpacity(.55), width: 1),
+                          boxShadow: [BoxShadow(color: gold.withOpacity(.45), blurRadius: 10)],
                         ),
-                        child: Icon(_icon(g[0]), size: 22, color: const Color(0xFF2A1800)),
+                        child: Padding(
+                          padding: const EdgeInsets.all(3),
+                          child: Image.asset('assets/gameicons/${g[0]}.png', fit: BoxFit.contain,
+                              filterQuality: FilterQuality.high),
+                        ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
