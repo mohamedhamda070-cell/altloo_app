@@ -30,6 +30,7 @@ import 'roomsettings.dart';
 import 'ranking.dart';
 import 'games.dart';
 import 'roomskin.dart';
+import 'gamesheet.dart';
 import 'userframe.dart';
 
 String fmtCoins(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ',');
@@ -1440,19 +1441,7 @@ class _RoomScreenState extends State<RoomScreen> {
                 onSearch: () => _inviteSheet(1),
                 onBanner: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StoreScreen())),
                 onRocket: () => Navigator.push(context, MaterialPageRoute(builder: (_) => RocketScreen(roomId: widget.roomId, roomName: widget.name))),
-                onGame: () => showDialog(
-                  context: context,
-                  builder: (dlg) => AlertDialog(
-                    backgroundColor: const Color(0xFF1B1109),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: G.gold.withOpacity(.6))),
-                    title: const Text('قريبًا', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w900, color: Color(0xFFFFE9A8))),
-                    content: const Text('الألعاب جاية قريب', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Cairo', color: Colors.white70)),
-                    actionsAlignment: MainAxisAlignment.center,
-                    actions: [
-                      TextButton(onPressed: () => Navigator.pop(dlg), child: const Text('تمام', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w800, color: Color(0xFFFFD24A)))),
-                    ],
-                  ),
-                ),
+                onGame: () => openGamesSheet(context, roomId: widget.roomId, roomName: widget.name),
                 onGift: _gifts,
                 onTools: () => _togglePanel('tools'),
                 onDms: _openDms,
