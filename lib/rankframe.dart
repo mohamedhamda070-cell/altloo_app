@@ -56,8 +56,8 @@ class RankFrame extends StatelessWidget {
           ),
           Positioned.fill(child: IgnorePointer(child: Image.asset(_asset, fit: BoxFit.contain))),
           Positioned(
-            left: w * .22,
-            right: w * .22,
+            left: w * .26,
+            right: w * .26,
             top: h * _plateCy - h * .040,
             height: h * .080,
             child: Center(
@@ -69,7 +69,7 @@ class RankFrame extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontFamily: 'Cairo',
-                    fontSize: w * .095,
+                    fontSize: w * .085,
                     fontWeight: FontWeight.w900,
                     color: _plateInk,
                   ),
