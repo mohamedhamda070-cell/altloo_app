@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
+import 'main.dart' show gold;
 import 'ludo.dart';
 import 'jacaro.dart';
 import 'domino.dart';
+import 'backgammon.dart';
+import 'chess.dart';
 import 'uno.dart';
 
 const _goldHi = Color(0xFFFFE9A8);
-const gold = Color(0xFFE8B84A);
 
 /// The games sheet that opens from the room's game icon. Every game is a real
 /// screen inside the app — nothing opens a browser and nothing leaves the room.
@@ -20,8 +22,8 @@ class GamesSheet extends StatelessWidget {
     ['uno', 'أونو', '٢ لـ ٤ لاعبين · مع الروبوت'],
     ['jacaro', 'جاكارو', '٤ لاعبين · مع الروبوت'],
     ['domino', 'دومينو', 'لاعبين · مع الروبوت'],
-    ['backgammon', 'طاولة', 'لاعبين · قريب'],
-    ['chess', 'شطرنج', 'لاعبين · قريب'],
+    ['backgammon', 'طاولة', 'لاعبين · مع الروبوت'],
+    ['chess', 'شطرنج', 'لاعبين · مع الروبوت'],
   ];
 
   void _open(BuildContext ctx, String id) {
@@ -36,6 +38,10 @@ class GamesSheet extends StatelessWidget {
         page = JacaroScreen(roomId: roomId);
       case 'domino':
         page = DominoScreen(roomId: roomId);
+      case 'backgammon':
+        page = BackgammonScreen(roomId: roomId);
+      case 'chess':
+        page = ChessScreen(roomId: roomId);
       default:
         page = _ComingSoon(title: _games.firstWhere((g) => g[0] == id)[1]);
     }
