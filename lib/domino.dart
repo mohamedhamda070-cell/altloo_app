@@ -23,7 +23,7 @@ class _DominoScreenState extends State<DominoScreen> {
   List<List<int>> mine = [];
   List<List<int>> bot = [];
   List<List<int>> chain = []; // tiles in order, [a,b] as laid
-  int myTurn = 1; // 1 = my turn, 0 = bot
+  bool myTurn = true; // true = my turn
   bool over = false;
   String msg = 'دورك · العب قطعة من طرفي السلسلة';
   int coins = 0;
@@ -53,7 +53,7 @@ class _DominoScreenState extends State<DominoScreen> {
       mine.sort((x, y) => (y[0] + y[1]).compareTo(x[0] + x[1]));
       chain.add(mine.removeAt(0));
     }
-    myTurn = 1;
+    myTurn = true;
     over = false;
     coins = 0;
     msg = 'دورك · العب قطعة من طرفي السلسلة';
@@ -97,7 +97,7 @@ class _DominoScreenState extends State<DominoScreen> {
 
   void _toBot() {
     setState(() {
-      myTurn = 0;
+      myTurn = false;
       msg = 'دور الخصم…';
     });
     Future.delayed(const Duration(milliseconds: 700), () {
@@ -128,7 +128,7 @@ class _DominoScreenState extends State<DominoScreen> {
 
   void _toMe() {
     setState(() {
-      myTurn = 1;
+      myTurn = true;
       msg = 'دورك · العب قطعة من طرفي السلسلة';
     });
   }
