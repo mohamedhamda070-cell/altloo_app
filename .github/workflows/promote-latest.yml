@@ -1,0 +1,28 @@
+name: promote-latest
+# Promotes the APK that is already published on the `staging` release to the
+# `latest` release, byte for byte (same sha256), without rebuilding.
+# Runs only when this file itself changes, so ordinary pushes never touch it.
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/promote-latest.yml'
+permissions:
+  contents: write
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Copy the staging APK onto latest
+        run: |
+          set -e
+          gh release download staging -p altloo-eg.apk -D out --clobber --repo "${{ github.repository }}"
+          ls -l out
+          sha256sum out/altloo-eg.apk
+          gh release delete latest -y --cleanup-tag --repo "${{ github.repository }}" || true
+          gh release create latest out/altloo-eg.apk \
+            --title "altloo Eg latest" \
+            --notes "promoted from staging (same APK)" \
+            --repo "${{ github.repository }}"
