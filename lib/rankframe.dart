@@ -83,7 +83,7 @@ class RankFrame extends StatelessWidget {
         Padding(
           padding: EdgeInsets.only(top: w * .02),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.monetization_on, color: Color(0xFFE8B84A), size: 14),
+            _coin(15),
             const SizedBox(width: 3),
             Text(value!,
                 style: const TextStyle(fontFamily: 'Cairo', color: Color(0xFFFFE9A8), fontSize: 12, fontWeight: FontWeight.w800)),
@@ -91,6 +91,24 @@ class RankFrame extends StatelessWidget {
         ),
     ]);
   }
+
+  /// The app's own coin: the gold star coin from the wallet and the gift
+  /// prices, never a currency symbol.
+  Widget _coin(double d) => Container(
+        width: d,
+        height: d,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFFFF3B0), Color(0xFFFFD24A), Color(0xFFB07A12)],
+          ),
+          border: Border.all(color: const Color(0xFFFFF0B0), width: 0.8),
+          boxShadow: [BoxShadow(color: const Color(0xFFE8B84A).withOpacity(.7), blurRadius: 6)],
+        ),
+        child: Icon(Icons.star, size: d * .66, color: const Color(0xFF6B4300)),
+      );
 
   Widget _pic(double d) {
     final u = avatarUrl ?? '';
