@@ -56,21 +56,23 @@ class RankFrame extends StatelessWidget {
           ),
           Positioned.fill(child: IgnorePointer(child: Image.asset(_asset, fit: BoxFit.contain))),
           Positioned(
-            left: w * .30,
-            right: w * .30,
-            top: h * _plateCy - h * .022,
-            height: h * .044,
+            left: w * .22,
+            right: w * .22,
+            top: h * _plateCy - h * .040,
+            height: h * .080,
             child: Center(
-              child: Text(
-                name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontFamily: 'Cairo',
-                  fontSize: w * .085,
-                  fontWeight: FontWeight.w900,
-                  color: _plateInk,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: w * .095,
+                    fontWeight: FontWeight.w900,
+                    color: _plateInk,
+                  ),
                 ),
               ),
             ),
@@ -104,3 +106,5 @@ class RankFrame extends StatelessWidget {
         child: Icon(Icons.person, color: const Color(0xFFE8B84A), size: d * .55),
       );
 }
+
+// build trigger: publish the games + rank frames APK
