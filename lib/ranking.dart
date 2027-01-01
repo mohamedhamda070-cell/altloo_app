@@ -11,6 +11,7 @@ import 'rankbg_charm.dart';
 import 'rankbg_wealth.dart';
 import 'main.dart' show demo, gold, card;
 import 'vipframe.dart';
+import 'rankframe.dart';
 
 SupabaseClient get _c => Supabase.instance.client;
 
@@ -29,7 +30,7 @@ Future<Map> _fetch(String kind, String period, {String? room}) async {
     final names = ['نور', 'أحمد', 'سارة', 'كريم', 'هدى', 'علي'];
     return {
       'ends_at': DateTime.now().add(const Duration(hours: 4, minutes: 18)).toIso8601String(),
-      'rows': [for (var i = 0; i < 6; i++) {'id': 10001 + i, 'name': kind == 'room' ? 'غرفة ${names[i]}' : names[i], 'vip': 3 - i % 3, 'value': 2200000 - i * 310000}],
+      'rows': [for (var i = 0; i < 6; i++) {'id': 10001 + i, 'name': kind == 'room' ? 'غرفة ${names[i]}' : names[i], 'vip': 3 - i % 3, 'value': 2200000 - i * 310000, 'img': 'assets/rankframes/a1.jpg'}],
     };
   }
   final r = await _c.rpc('get_ranking', params: {'p_kind': kind, 'p_period': period, 'p_room': room});
@@ -238,11 +239,14 @@ class _RankingPanelState extends State<RankingPanel> {
               const Padding(padding: EdgeInsets.all(40), child: Center(child: Text('لسه مفيش ترتيب الفترة دي', style: TextStyle(color: Colors.white70))))
             else ...[
               Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                _pod(2, 100, 170, const Color(0xFF5A2A12)),
-                const SizedBox(width: 6),
-                _pod(0, 118, 210, const Color(0xFF8A2222)),
-                const SizedBox(width: 6),
-                _pod(1, 100, 185, const Color(0xFF1F3F6B)),
+                if (rows.length > 1)
+                  RankFrame(rank: 2, name: '${rows[1]['name']}', avatarUrl: rows[1]['img'] as String?, width: 96, value: _short(rows[1]['value'] as num)),
+                const SizedBox(width: 4),
+                if (rows.isNotEmpty)
+                  RankFrame(rank: 1, name: '${rows[0]['name']}', avatarUrl: rows[0]['img'] as String?, width: 122, value: _short(rows[0]['value'] as num)),
+                const SizedBox(width: 4),
+                if (rows.length > 2)
+                  RankFrame(rank: 3, name: '${rows[2]['name']}', avatarUrl: rows[2]['img'] as String?, width: 96, value: _short(rows[2]['value'] as num)),
               ]),
               const SizedBox(height: 16),
               for (var i = 3; i < rows.length; i++)
