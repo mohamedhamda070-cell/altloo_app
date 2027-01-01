@@ -24,6 +24,7 @@ import 'minimize.dart';
 import 'marquee.dart' show hidePrizes;
 import 'gifts.dart';
 import 'badges.dart';
+import 'luckyfx.dart';
 import 'main.dart' show demo, demoGifts, gold, livekitUrl, buildTag;
 import 'vipframe.dart';
 import 'roomsettings.dart';
@@ -111,6 +112,16 @@ class _RoomScreenState extends State<RoomScreen> {
   final List<Map> _custom = [];
   Map? _banner;
   Map? _marquee;
+  // --- luck gift flight, combo and win (see luckyfx.dart) ---
+  Map? _launch; // the gift flying up from the bottom
+  Map? _burst; // the copy landing on every occupied mic seat
+  int _combo = 0;
+  int _win = 0;
+  int _multReached = 0;
+  bool _congrats = false;
+  String _lastLuckGift = '';
+  String _lastLuckEmoji = '';
+  String? _lastLuckImage;
   List<BannerItem> _stripBanners = [];
   bool _roomBannerOn = false;
   bool _rocketOn = false;
@@ -429,6 +440,57 @@ class _RoomScreenState extends State<RoomScreen> {
     );
   }
 
+  String get _comboName {
+    for (final s in _seats) {
+      if (s.isMe) return s.name;
+    }
+    return 'صاحبك';
+  }
+
+  /// The Combo button: resend the same luck gift to every occupied mic seat
+  /// again, without opening the gift sheet.
+  Future<void> _comboTap() async {
+    if (_lastLuckGift.isEmpty) return;
+    if (demo) {
+      setState(() {
+        _combo += 1;
+        _win += 500;
+      });
+      return;
+    }
+    final targets = [for (final s in _seats) if (!s.isMe) s.id];
+    if (targets.isEmpty) return;
+    setState(() => _combo += 1);
+    var gained = 0;
+    for (final t in targets) {
+      try {
+        final r = await Supabase.instance.client.rpc('send_gift', params: {
+          'p_receiver': int.parse(t),
+          'p_gift': _lastLuckGift,
+          'p_qty': 1,
+          'p_room': widget.roomId,
+        });
+        final m = r as Map;
+        gained += (m['lucky_payout'] as num).toInt();
+        if (m['balance'] != null) _coins = (m['balance'] as num).toInt();
+      } catch (_) {
+        break;
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _win += gained;
+      if (_combo >= 10) _congrats = true;
+    });
+    if (gained > 0) LuckySfx.coin();
+    if (_congrats) {
+      LuckySfx.win();
+      Timer(const Duration(milliseconds: 4200), () {
+        if (mounted) setState(() => _congrats = false);
+      });
+    }
+  }
+
   void _entry(Map e) {
     final key = _fxKey++;
     setState(() => _entries.add({'k': key, 'e': e}));
@@ -468,6 +530,28 @@ class _RoomScreenState extends State<RoomScreen> {
       }
     });
     if (lucky) {
+      final emoji = giftEmoji('${p['icon']}');
+      final img = p['icon'] == 'img' ? giftImg['${p['gift_id']}'] : null;
+      final mult = ((p['mult'] ?? 0) as num).toInt();
+      _lastLuckGift = '${p['gift_id']}';
+      _lastLuckEmoji = emoji;
+      _lastLuckImage = img;
+      LuckySfx.whoosh();
+      setState(() {
+        _launch = {'k': key, 'emoji': emoji, 'image': img};
+        if (mult > _multReached) _multReached = mult;
+      });
+      Timer(const Duration(milliseconds: 850), () {
+        if (!mounted) return;
+        LuckySfx.coin();
+        setState(() {
+          _launch = null;
+          _burst = {'k': key, 'emoji': emoji, 'image': img};
+        });
+      });
+      Timer(const Duration(milliseconds: 2950), () {
+        if (mounted && _burst != null && _burst!['k'] == key) setState(() => _burst = null);
+      });
       Timer(Duration(milliseconds: demo ? 600000 : 5400), () {
         if (mounted && _marquee != null && _marquee!['k'] == key) setState(() => _marquee = null);
       });
@@ -1465,6 +1549,13 @@ class _RoomScreenState extends State<RoomScreen> {
             prof: _prof['${((_marquee!['e'] as Map)['payload'] ?? {})['to_id']}'] ?? const {},
           ),
         if (_rocketFx) RocketFlight(level: _rkLevel, onDone: () => setState(() => _rocketFx = false)),
+        if (_launch != null)
+          GiftLaunchFx(key: ValueKey('lf${_launch!['k']}'), emoji: '${_launch!['emoji']}', image: _launch!['image'] as String?),
+        Positioned(top: 6, left: 0, right: 0, child: Center(child: MultiplierShields(reached: _multReached))),
+        if (_win > 0) Positioned(left: 10, top: 96, child: WinBar(amount: _win)),
+        if (_combo > 0 && _lastLuckGift.isNotEmpty)
+          Positioned(left: 12, bottom: 132, child: ComboButton(combo: _combo, onTap: _comboTap)),
+        if (_congrats) Positioned(left: 0, right: 0, bottom: 214, child: CongratsBanner(name: _comboName, mult: _multReached < 10 ? 10 : _multReached)),
       ]),
     );
   }
@@ -2106,6 +2197,8 @@ class _RoomScreenState extends State<RoomScreen> {
               frame: s.isMe ? frameAsset(fid) : '',
             ),
           ),
+          if (_burst != null)
+            SeatBurstFx(key: ValueKey('sb${_burst!['k']}'), emoji: '${_burst!['emoji']}', image: _burst!['image'] as String?),
           for (final f in _emojis)
             if ('${f['who']}' == s.id)
               Positioned(
