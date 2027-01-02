@@ -5,6 +5,7 @@ import 'banners.dart' show BannerItem, loadBanners;
 import 'goldtheme.dart';
 import 'userframe.dart';
 import 'topnav.dart';
+import 'starframe.dart';
 import 'main.dart' show demo;
 
 /// 1,234,567 style number formatting.
@@ -70,7 +71,17 @@ class MeHeader extends StatelessWidget {
         Row(children: [
           ValueListenableBuilder<String>(
             valueListenable: myFrame,
-            builder: (_, fid, __) => GoldAvatar(url: avatar, size: 62, crown: true, frame: frameAsset(fid)),
+            builder: (_, fid, __) => wearsStarFrame(publicId)
+                ? SizedBox(
+                    height: 74,
+                    width: 74,
+                    child: OverflowBox(
+                      maxWidth: 400,
+                      maxHeight: 400,
+                      child: StarFrameAvatar(url: avatar, size: 62, fallbackIcon: Icons.person),
+                    ),
+                  )
+                : GoldAvatar(url: avatar, size: 62, crown: true, frame: frameAsset(fid)),
           ),
           const SizedBox(width: 8),
           Expanded(
